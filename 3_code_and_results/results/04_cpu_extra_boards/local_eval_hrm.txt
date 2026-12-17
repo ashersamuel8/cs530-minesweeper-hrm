@@ -1,0 +1,7 @@
+HRM 22,615,681 params, trained 30.0 min / 6954 updates on Tesla T4; eval on cpu with ema weights, segments 2, thr 0.002, carry True
+5x5/4                    win   283/400   =  70.8%  (95% CI 66.1-75.0)  progress  85.0%  [173s]
+6x6/6                    win   240/333   =  72.1%  (95% CI 67.0-76.6)  progress  83.1%  [304s]
+9x9/5                    win   293/294   =  99.7%  (95% CI 98.1-99.9)  progress 100.0%  [253s]
+9x9/15                   win    56/98    =  57.1%  (95% CI 47.3-66.5)  progress  72.6%  [331s]
+9x9/20                   win    15/98    =  15.3%  (95% CI  9.5-23.7)  progress  42.0%  [306s]
+12x12/22                 win    34/54    =  63.0%  (95% CI 49.6-74.6)  progress  82.2%  [332s]

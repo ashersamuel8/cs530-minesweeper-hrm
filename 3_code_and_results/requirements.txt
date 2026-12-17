@@ -1,0 +1,4 @@
+# Python packages used by code/ and prototype/ (the Kaggle notebooks ran on Kaggle's preinstalled versions)
+torch
+pandas
+matplotlib

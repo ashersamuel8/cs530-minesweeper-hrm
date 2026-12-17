@@ -1,0 +1,16 @@
+{
+  "version": "generalization-v1",
+  "status": "frozen",
+  "hashes": {
+    "release.json": "e7a29b131e5ce7c411e07e628a0c839ba27113b423de29922da36a19fb90aca1",
+    "acceptance.json": "16ea6d6139072acb9b2765d64a45b736dbdd76f12d44f81dc2c02ce334757495",
+    "development_registry.json": "1196a0707dc27f66718f4c03f2109426c6ee1986c83dad4c35c9cb11a6d9e528",
+    "training_exclusions.json": "1761a7879dc5b152d695328dd3b4f1711135389c89eea99e72bee66d55006086",
+    "validation/manifest.json": "24d63f2636a7565e9955283fec01f27ad2581aab346049a3146ad43c7c04ab8a",
+    "validation/configs.jsonl": "9d25ec228a11a2a7022a8fb96feb2f946a8ed5b746d05ae148b199d244042918",
+    "validation/games.jsonl": "905007fef121ccad7d1e141eaa944daec254cffe21b1c5d97e07aa7cfccf301e",
+    "test/manifest.json": "2f256194aa70c16af72d1bccf0529937b666725c8f3cf0c521b10b697661113a",
+    "test/configs.jsonl": "015d4e18300912a688f5b49dcc3a1b31ddc8829d265f93d0484a808a35fdce5e",
+    "test/games.jsonl": "436e8368bdc8e0c7ebc7b77816b741890402e261f8a436418a7f5dc4d35f6c83"
+  }
+}

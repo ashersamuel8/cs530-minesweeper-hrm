@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "split": "development",
+  "seed": 20261120,
+  "per_stratum": 20,
+  "placements": 25,
+  "configs": 960,
+  "games": 24000,
+  "rejected_masks": {
+    "small/easy/carving": 5,
+    "small/easy/structured": 19,
+    "small/medium/carving": 7,
+    "small/medium/structured": 19,
+    "small/hard/carving": 6,
+    "small/hard/structured": 27,
+    "small/extreme/carving": 3,
+    "small/extreme/structured": 19,
+    "medium/easy/structured": 12,
+    "medium/medium/structured": 10,
+    "medium/hard/structured": 15,
+    "medium/extreme/structured": 14,
+    "large/easy/structured": 15,
+    "large/medium/structured": 25,
+    "large/hard/structured": 20,
+    "large/extreme/structured": 22
+  },
+  "sizes": {
+    "small": [
+      20,
+      225
+    ],
+    "medium": [
+      226,
+      900
+    ],
+    "large": [
+      901,
+      2500
+    ]
+  },
+  "modes": {
+    "easy": [
+      5,
+      12
+    ],
+    "medium": [
+      12,
+      18
+    ],
+    "hard": [
+      18,
+      24
+    ],
+    "extreme": [
+      24,
+      30
+    ]
+  },
+  "methods": [
+    "rectangle",
+    "growth",
+    "carving",
+    "structured"
+  ],
+  "hashes": {
+    "configs.jsonl": "1634acf6131d806e5542e0902cb3121bd3f54546f75e1a9242ba65aea73b5a77",
+    "games.jsonl": "0e1222e2b423d8f6ea67a41073f4b3ffaa688c63d3eddfc4913a7673cf999cb0"
+  }
+}

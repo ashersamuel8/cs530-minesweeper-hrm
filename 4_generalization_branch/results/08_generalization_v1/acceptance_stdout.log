@@ -1,0 +1,77 @@
+reference acceptance validation: 2000/2400
+reference acceptance test: 2000/24000
+reference acceptance test: 4000/24000
+reference acceptance test: 6000/24000
+reference acceptance test: 8000/24000
+reference acceptance test: 10000/24000
+reference acceptance test: 12000/24000
+reference acceptance test: 14000/24000
+reference acceptance test: 16000/24000
+reference acceptance test: 18000/24000
+reference acceptance test: 20000/24000
+reference acceptance test: 22000/24000
+reference acceptance test: 24000/24000
+{
+  "version": "generalization-v1",
+  "checks": [
+    "file/source hashes",
+    "geometry and openings",
+    "suite boundaries",
+    "exact quotas",
+    "infeasibility declarations",
+    "D4 geometry leakage",
+    "rectangle placement leakage",
+    "shape and placement seed replay",
+    "complete training exclusions"
+  ],
+  "splits": {
+    "validation": {
+      "configs": 120,
+      "games": 2400,
+      "suites": {
+        "validation": 120
+      }
+    },
+    "test": {
+      "configs": 1200,
+      "games": 24000,
+      "suites": {
+        "size-familiar__density-familiar__shape-familiar": 120,
+        "size-familiar__density-familiar__shape-carving": 120,
+        "size-familiar__density-interior__shape-familiar": 120,
+        "size-familiar__density-interior__shape-carving": 40,
+        "size-familiar__density-extrapolation__shape-familiar": 120,
+        "size-familiar__density-extrapolation__shape-carving": 40,
+        "size-interior__density-familiar__shape-familiar": 120,
+        "size-interior__density-familiar__shape-carving": 40,
+        "size-interior__density-interior__shape-familiar": 40,
+        "size-interior__density-interior__shape-carving": 40,
+        "size-interior__density-extrapolation__shape-familiar": 40,
+        "size-interior__density-extrapolation__shape-carving": 40,
+        "size-extrapolation__density-familiar__shape-familiar": 120,
+        "size-extrapolation__density-familiar__shape-carving": 40,
+        "size-extrapolation__density-interior__shape-familiar": 40,
+        "size-extrapolation__density-interior__shape-carving": 40,
+        "size-extrapolation__density-extrapolation__shape-familiar": 40,
+        "size-extrapolation__density-extrapolation__shape-carving": 40
+      }
+    }
+  },
+  "status": "passed",
+  "action_checks": [
+    "mine loss",
+    "all-safe victory",
+    "absent-cell action rejection",
+    "boundary/hole clues"
+  ],
+  "independent_board_checks": {
+    "validation": 2400,
+    "test": 24000
+  },
+  "reference_output_hash": "7d4f4b9fbeffd6a10b88a8a014d20355e951350fbe1e6a18ecbe859fc97e0fea",
+  "training_samples": 360,
+  "training_cells": 36,
+  "sampler_resume": "passed",
+  "worker_source_hash": "d7f7e2d5a4d17737d4b79b486e95d84b179905c987c33f6028e96d22e5bcda00",
+  "acceptance_source_hash": "99cf079304891acf589860a4f8f10110f9a830b548400a01bf720f288828059d"
+}

@@ -1,0 +1,3 @@
+# Install into the Rutgers environment where CUDA computation already works.
+torch>=2.6
+numpy>=1.26

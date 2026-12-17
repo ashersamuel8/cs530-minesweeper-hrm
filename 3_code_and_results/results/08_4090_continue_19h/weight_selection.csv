@@ -1,0 +1,11 @@
+run,candidate,picked,mean win %,8x8/10 %,9x9/10 %,16x16/40 %,15x13/40 %,30x16/99 %,val loss
+hrm_large,ema,False,48.5,79.3,87.7,69.7,45.1,30.7,0.17023
+hrm_large,ema_slow,True,50.7,79.5,89.7,72.2,47.1,32.7,0.16998
+hrm_large,best,False,46.1,82.4,90.0,71.0,42.3,25.1,0.17095
+hrm_large,raw,False,46.8,77.6,88.8,66.9,41.8,31.7,0.17091
+hrm_large,init,False,47.3,81.0,91.9,70.5,44.8,26.6,0.17058
+hrm_medium,ema,False,51.2,80.7,88.7,72.7,46.0,34.9,0.16593
+hrm_medium,ema_slow,False,49.4,78.6,90.1,71.8,43.4,33.0,0.16559
+hrm_medium,best,False,52.4,81.1,90.9,74.1,47.1,36.1,0.16608
+hrm_medium,raw,False,49.7,80.0,88.9,72.3,45.1,31.8,0.16711
+hrm_medium,init,True,52.6,81.8,90.4,74.4,47.5,36.0,0.17244

@@ -1,0 +1,9 @@
+== HRM tiny (41.6K, 3.5 min CPU): 41,633 params
+  9x9/10: {'gmacs_per_move': 0.018646848, 'ms_per_move_single': 3.225139999995008, 'ms_per_board_move_batched': 0.3133173333480954, 'games': 1000, 'moves_per_game': 9.148, 'win_rate': 0.854, 'seconds': 16.015373900008854}
+  16x16/40: {'gmacs_per_move': 0.058933248, 'ms_per_move_single': 8.577549995000785, 'ms_per_board_move_batched': 2.1265291676778966, 'games': 400, 'moves_per_game': 21.8075, 'win_rate': 0.5925, 'seconds': 20.98776769998949}
+  30x16/99: {'gmacs_per_move': 0.11049984, 'ms_per_move_single': 9.492566673240313, 'ms_per_board_move_batched': 3.3107416675193235, 'games': 200, 'moves_per_game': 33.745, 'win_rate': 0.08, 'seconds': 27.250381899997592}
+== HRM medium (5.7M, 5 h): 5,667,649 params
+  9x9/10: {'gmacs_per_move': 2.591021952, 'ms_per_move_single': 101.0890899982769, 'ms_per_board_move_batched': 38.50953999984389, 'games': 200, 'moves_per_game': 4.995, 'win_rate': 0.895, 'seconds': 61.54461230000015}
+  16x16/40: {'gmacs_per_move': 8.185085952, 'ms_per_move_single': 107.8383499989286, 'ms_per_board_move_batched': 68.84848541691706, 'games': 75, 'moves_per_game': 10.16, 'win_rate': 0.7066666666666667, 'seconds': 130.42477910005255}
+
+[killed]

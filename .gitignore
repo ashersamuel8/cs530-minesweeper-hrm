@@ -1,0 +1,23 @@
+# --- Local only: presentations, notes, papers, misc ---
+/1_proposal/
+/2_phase2_report/
+/5_research_and_notes/
+*.pptx
+*.docx
+*.xlsx
+*.pdf
+
+# --- Trained models (~660 MB; too big for git — keep local or use Git LFS / Drive) ---
+*.pt
+
+# --- Archives and build outputs ---
+/3_code_and_results/archive/
+/4_generalization_branch/dist/
+*.class
+
+# --- System / tool files ---
+.DS_Store
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.claude/

@@ -1,0 +1,773 @@
+{
+  "version": "generalization-v1",
+  "split": "validation",
+  "seed": 20261121,
+  "configs": 120,
+  "games": 2400,
+  "placements": 20,
+  "rectangle_geometry_exception": true,
+  "plans": [
+    {
+      "suite": {
+        "id": "validation",
+        "size_regime": "familiar",
+        "density_regime": "familiar",
+        "shape_regime": "familiar",
+        "masks": 120
+      },
+      "quota_seed": 4858843171092172793,
+      "quotas": [
+        {
+          "size": "medium",
+          "mode": "hard",
+          "method": "growth",
+          "masks": 4
+        },
+        {
+          "size": "small",
+          "mode": "extreme",
+          "method": "structured",
+          "masks": 4
+        },
+        {
+          "size": "large",
+          "mode": "easy",
+          "method": "growth",
+          "masks": 4
+        },
+        {
+          "size": "medium",
+          "mode": "medium",
+          "method": "growth",
+          "masks": 4
+        },
+        {
+          "size": "large",
+          "mode": "easy",
+          "method": "structured",
+          "masks": 4
+        },
+        {
+          "size": "medium",
+          "mode": "easy",
+          "method": "structured",
+          "masks": 4
+        },
+        {
+          "size": "medium",
+          "mode": "hard",
+          "method": "structured",
+          "masks": 4
+        },
+        {
+          "size": "medium",
+          "mode": "hard",
+          "method": "rectangle",
+          "masks": 4
+        },
+        {
+          "size": "large",
+          "mode": "medium",
+          "method": "growth",
+          "masks": 4
+        },
+        {
+          "size": "small",
+          "mode": "easy",
+          "method": "growth",
+          "masks": 4
+        },
+        {
+          "size": "large",
+          "mode": "hard",
+          "method": "growth",
+          "masks": 4
+        },
+        {
+          "size": "small",
+          "mode": "extreme",
+          "method": "growth",
+          "masks": 4
+        },
+        {
+          "size": "large",
+          "mode": "hard",
+          "method": "rectangle",
+          "masks": 3
+        },
+        {
+          "size": "small",
+          "mode": "hard",
+          "method": "growth",
+          "masks": 3
+        },
+        {
+          "size": "medium",
+          "mode": "medium",
+          "method": "structured",
+          "masks": 3
+        },
+        {
+          "size": "medium",
+          "mode": "extreme",
+          "method": "rectangle",
+          "masks": 3
+        },
+        {
+          "size": "small",
+          "mode": "extreme",
+          "method": "rectangle",
+          "masks": 3
+        },
+        {
+          "size": "medium",
+          "mode": "medium",
+          "method": "rectangle",
+          "masks": 3
+        },
+        {
+          "size": "large",
+          "mode": "easy",
+          "method": "rectangle",
+          "masks": 3
+        },
+        {
+          "size": "medium",
+          "mode": "extreme",
+          "method": "growth",
+          "masks": 3
+        },
+        {
+          "size": "medium",
+          "mode": "extreme",
+          "method": "structured",
+          "masks": 3
+        },
+        {
+          "size": "large",
+          "mode": "extreme",
+          "method": "growth",
+          "masks": 3
+        },
+        {
+          "size": "small",
+          "mode": "medium",
+          "method": "structured",
+          "masks": 3
+        },
+        {
+          "size": "medium",
+          "mode": "easy",
+          "method": "rectangle",
+          "masks": 3
+        },
+        {
+          "size": "small",
+          "mode": "hard",
+          "method": "structured",
+          "masks": 3
+        },
+        {
+          "size": "large",
+          "mode": "extreme",
+          "method": "rectangle",
+          "masks": 3
+        },
+        {
+          "size": "large",
+          "mode": "extreme",
+          "method": "structured",
+          "masks": 3
+        },
+        {
+          "size": "large",
+          "mode": "medium",
+          "method": "rectangle",
+          "masks": 3
+        },
+        {
+          "size": "small",
+          "mode": "easy",
+          "method": "structured",
+          "masks": 3
+        },
+        {
+          "size": "large",
+          "mode": "medium",
+          "method": "structured",
+          "masks": 3
+        },
+        {
+          "size": "small",
+          "mode": "medium",
+          "method": "growth",
+          "masks": 3
+        },
+        {
+          "size": "medium",
+          "mode": "easy",
+          "method": "growth",
+          "masks": 3
+        },
+        {
+          "size": "small",
+          "mode": "hard",
+          "method": "rectangle",
+          "masks": 3
+        },
+        {
+          "size": "large",
+          "mode": "hard",
+          "method": "structured",
+          "masks": 3
+        },
+        {
+          "size": "small",
+          "mode": "medium",
+          "method": "rectangle",
+          "masks": 3
+        },
+        {
+          "size": "small",
+          "mode": "easy",
+          "method": "rectangle",
+          "masks": 3
+        }
+      ],
+      "infeasible_categories": [],
+      "generation": [
+        {
+          "config_id": "validation_validation_0000",
+          "rejected": {
+            "cropped_dimension_regime": 1
+          }
+        },
+        {
+          "config_id": "validation_validation_0001",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0002",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0003",
+          "rejected": {
+            "cropped_dimension_regime": 1
+          }
+        },
+        {
+          "config_id": "validation_validation_0004",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0005",
+          "rejected": {
+            "geometry": 1
+          }
+        },
+        {
+          "config_id": "validation_validation_0006",
+          "rejected": {
+            "geometry": 3
+          }
+        },
+        {
+          "config_id": "validation_validation_0007",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0008",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0009",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0010",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0011",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0012",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0013",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0014",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0015",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0016",
+          "rejected": {
+            "geometry": 2
+          }
+        },
+        {
+          "config_id": "validation_validation_0017",
+          "rejected": {
+            "geometry": 2
+          }
+        },
+        {
+          "config_id": "validation_validation_0018",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0019",
+          "rejected": {
+            "geometry": 3
+          }
+        },
+        {
+          "config_id": "validation_validation_0020",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0021",
+          "rejected": {
+            "geometry": 1
+          }
+        },
+        {
+          "config_id": "validation_validation_0022",
+          "rejected": {
+            "geometry": 1
+          }
+        },
+        {
+          "config_id": "validation_validation_0023",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0024",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0025",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0026",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0027",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0028",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0029",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0030",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0031",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0032",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0033",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0034",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0035",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0036",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0037",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0038",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0039",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0040",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0041",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0042",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0043",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0044",
+          "rejected": {
+            "cropped_dimension_regime": 1
+          }
+        },
+        {
+          "config_id": "validation_validation_0045",
+          "rejected": {
+            "cropped_dimension_regime": 1
+          }
+        },
+        {
+          "config_id": "validation_validation_0046",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0047",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0048",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0049",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0050",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0051",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0052",
+          "rejected": {
+            "cropped_dimension_regime": 1
+          }
+        },
+        {
+          "config_id": "validation_validation_0053",
+          "rejected": {
+            "cropped_dimension_regime": 1
+          }
+        },
+        {
+          "config_id": "validation_validation_0054",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0055",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0056",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0057",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0058",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0059",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0060",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0061",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0062",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0063",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0064",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0065",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0066",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0067",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0068",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0069",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0070",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0071",
+          "rejected": {
+            "cropped_dimension_regime": 1
+          }
+        },
+        {
+          "config_id": "validation_validation_0072",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0073",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0074",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0075",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0076",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0077",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0078",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0079",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0080",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0081",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0082",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0083",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0084",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0085",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0086",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0087",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0088",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0089",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0090",
+          "rejected": {
+            "geometry": 1
+          }
+        },
+        {
+          "config_id": "validation_validation_0091",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0092",
+          "rejected": {
+            "geometry": 4
+          }
+        },
+        {
+          "config_id": "validation_validation_0093",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0094",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0095",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0096",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0097",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0098",
+          "rejected": {
+            "geometry": 1
+          }
+        },
+        {
+          "config_id": "validation_validation_0099",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0100",
+          "rejected": {
+            "geometry": 1
+          }
+        },
+        {
+          "config_id": "validation_validation_0101",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0102",
+          "rejected": {
+            "cropped_dimension_regime": 1
+          }
+        },
+        {
+          "config_id": "validation_validation_0103",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0104",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0105",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0106",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0107",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0108",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0109",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0110",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0111",
+          "rejected": {
+            "geometry": 4,
+            "geometry_leak_or_duplicate": 1
+          }
+        },
+        {
+          "config_id": "validation_validation_0112",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0113",
+          "rejected": {
+            "geometry": 2
+          }
+        },
+        {
+          "config_id": "validation_validation_0114",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0115",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0116",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0117",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0118",
+          "rejected": {}
+        },
+        {
+          "config_id": "validation_validation_0119",
+          "rejected": {}
+        }
+      ]
+    }
+  ],
+  "source_hashes": {
+    "generator.py": "9a5c7911820e6af72f521681c703585ff923ac189a9c3e4976e7cc5d11cffc54",
+    "protocol.py": "554c81c010cfa32279dda71a147dbf6affb34e2bdc1a284c21c4dc46519902cf"
+  },
+  "hashes": {
+    "configs.jsonl": "9d25ec228a11a2a7022a8fb96feb2f946a8ed5b746d05ae148b199d244042918",
+    "games.jsonl": "905007fef121ccad7d1e141eaa944daec254cffe21b1c5d97e07aa7cfccf301e"
+  }
+}

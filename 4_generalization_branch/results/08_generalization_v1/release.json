@@ -1,0 +1,39 @@
+{
+  "version": "generalization-v1",
+  "seed": 20261121,
+  "placements": 20,
+  "source_hashes": {
+    "generator.py": "9a5c7911820e6af72f521681c703585ff923ac189a9c3e4976e7cc5d11cffc54",
+    "protocol.py": "554c81c010cfa32279dda71a147dbf6affb34e2bdc1a284c21c4dc46519902cf"
+  },
+  "development": "/Users/hanwang/Downloads/minesweeper_hrm_project/results/07_random_boards/development_v1",
+  "development_hashes": {
+    "configs.jsonl": "1634acf6131d806e5542e0902cb3121bd3f54546f75e1a9242ba65aea73b5a77",
+    "games.jsonl": "0e1222e2b423d8f6ea67a41073f4b3ffaa688c63d3eddfc4913a7673cf999cb0"
+  },
+  "rules": {
+    "interior_dimensions": [
+      17,
+      23,
+      31
+    ],
+    "train_dimensions": "5..40 except 17,23,31",
+    "train_density": "[5%,19%) union [21%,27%)",
+    "interior_density": "[19%,21%)",
+    "extrapolation_density": "[27%,30%]",
+    "known_methods": [
+      "rectangle",
+      "growth",
+      "structured"
+    ],
+    "max_generation_attempts": 5000
+  },
+  "split_hashes": {
+    "validation": "24d63f2636a7565e9955283fec01f27ad2581aab346049a3146ad43c7c04ab8a",
+    "test": "2f256194aa70c16af72d1bccf0529937b666725c8f3cf0c521b10b697661113a"
+  },
+  "registry_hashes": {
+    "development_registry.json": "1196a0707dc27f66718f4c03f2109426c6ee1986c83dad4c35c9cb11a6d9e528",
+    "training_exclusions.json": "1761a7879dc5b152d695328dd3b4f1711135389c89eea99e72bee66d55006086"
+  }
+}

@@ -1,0 +1,319 @@
+{
+  "meta": {
+    "name": "hrm_medium",
+    "arch": "hrm",
+    "params": 5667649,
+    "train_minutes": 300.0,
+    "iters": 97875,
+    "updates": 195750,
+    "device": "Tesla T4",
+    "segments": 2,
+    "thr": 0.002,
+    "lr": 0.0006,
+    "ema": 0.999,
+    "p_agent": 0.0,
+    "weights": "ema",
+    "partial": false,
+    "cfg": {
+      "arch": "hrm",
+      "cin": 12,
+      "d": 192,
+      "blocks": 4,
+      "N": 2,
+      "T": 2,
+      "n": null
+    }
+  },
+  "final": {
+    "Beginner 8x8/10": {
+      "wins": 4594,
+      "games": 6000,
+      "win_rate": 0.7656666666666667,
+      "ci95": [
+        0.754780670392599,
+        0.7762126855946743
+      ],
+      "progress": 0.840802490234375,
+      "seconds": 16.0
+    },
+    "Beginner 9x9/10": {
+      "wins": 5307,
+      "games": 6000,
+      "win_rate": 0.8845,
+      "ci95": [
+        0.87616520757959,
+        0.8923427423969714
+      ],
+      "progress": 0.9136572469075521,
+      "seconds": 16.5
+    },
+    "Intermediate 16x16/40": {
+      "wins": 2856,
+      "games": 4000,
+      "win_rate": 0.714,
+      "ci95": [
+        0.6997956891056535,
+        0.7277936540891422
+      ],
+      "progress": 0.8136978950500489,
+      "seconds": 69.1
+    },
+    "Intermediate 15x13/40": {
+      "wins": 1632,
+      "games": 4000,
+      "win_rate": 0.408,
+      "ci95": [
+        0.3928647246382713,
+        0.42331181940882573
+      ],
+      "progress": 0.6228983917236328,
+      "seconds": 75.5
+    },
+    "Expert 30x16/99": {
+      "wins": 755,
+      "games": 3000,
+      "win_rate": 0.25166666666666665,
+      "ci95": [
+        0.236461501732018,
+        0.2675070164481684
+      ],
+      "progress": 0.5598206558227539,
+      "seconds": 189.9
+    },
+    "Dense 16x16/50": {
+      "wins": 877,
+      "games": 2000,
+      "win_rate": 0.4385,
+      "ci95": [
+        0.4168913686522335,
+        0.46034443681262965
+      ],
+      "progress": 0.662536376953125,
+      "seconds": 49.0
+    },
+    "Expert-lite 30x16/80": {
+      "wins": 1113,
+      "games": 2000,
+      "win_rate": 0.5565,
+      "ci95": [
+        0.534639183825074,
+        0.5781441818860681
+      ],
+      "progress": 0.7518175201416015,
+      "seconds": 95.6
+    },
+    "Large 24x24/90": {
+      "wins": 1222,
+      "games": 2000,
+      "win_rate": 0.611,
+      "ci95": [
+        0.589439978159067,
+        0.632134421733619
+      ],
+      "progress": 0.7947355346679688,
+      "seconds": 98.2
+    }
+  },
+  "curve": [
+    {
+      "train_min": 30.0,
+      "updates": 19354,
+      "iters": 9677,
+      "Beginner 9x9/10": 0.85375,
+      "Intermediate 16x16/40": 0.5333333333333333,
+      "Expert 30x16/99": 0.0225
+    },
+    {
+      "train_min": 60.0,
+      "updates": 39034,
+      "iters": 19517,
+      "Beginner 9x9/10": 0.80125,
+      "Intermediate 16x16/40": 0.49833333333333335,
+      "Expert 30x16/99": 0.03
+    },
+    {
+      "train_min": 90.0,
+      "updates": 58714,
+      "iters": 29357,
+      "Beginner 9x9/10": 0.8775,
+      "Intermediate 16x16/40": 0.6183333333333333,
+      "Expert 30x16/99": 0.075
+    },
+    {
+      "train_min": 120.0,
+      "updates": 78362,
+      "iters": 39181,
+      "Beginner 9x9/10": 0.895,
+      "Intermediate 16x16/40": 0.5783333333333334,
+      "Expert 30x16/99": 0.0625
+    },
+    {
+      "train_min": 150.0,
+      "updates": 97980,
+      "iters": 48990,
+      "Beginner 9x9/10": 0.89,
+      "Intermediate 16x16/40": 0.645,
+      "Expert 30x16/99": 0.1125
+    },
+    {
+      "train_min": 180.0,
+      "updates": 117580,
+      "iters": 58790,
+      "Beginner 9x9/10": 0.86,
+      "Intermediate 16x16/40": 0.62,
+      "Expert 30x16/99": 0.1025
+    },
+    {
+      "train_min": 210.0,
+      "updates": 137176,
+      "iters": 68588,
+      "Beginner 9x9/10": 0.905,
+      "Intermediate 16x16/40": 0.6666666666666666,
+      "Expert 30x16/99": 0.155
+    },
+    {
+      "train_min": 240.0,
+      "updates": 156722,
+      "iters": 78361,
+      "Beginner 9x9/10": 0.8925,
+      "Intermediate 16x16/40": 0.6333333333333333,
+      "Expert 30x16/99": 0.105
+    },
+    {
+      "train_min": 270.0,
+      "updates": 176230,
+      "iters": 88115,
+      "Beginner 9x9/10": 0.89375,
+      "Intermediate 16x16/40": 0.62,
+      "Expert 30x16/99": 0.135
+    }
+  ],
+  "ttc": [
+    {
+      "board": "Intermediate 16x16/40",
+      "segments": 4,
+      "thr": 0.002,
+      "wins": 704,
+      "games": 1000,
+      "win_rate": 0.704,
+      "ci95": [
+        0.6749691107828159,
+        0.7314695145939368
+      ],
+      "progress": 0.8195879516601563,
+      "seconds": 35.6
+    },
+    {
+      "board": "Intermediate 15x13/40",
+      "segments": 4,
+      "thr": 0.002,
+      "wins": 414,
+      "games": 1000,
+      "win_rate": 0.414,
+      "ci95": [
+        0.38385733584089365,
+        0.4448008907159655
+      ],
+      "progress": 0.6596709594726563,
+      "seconds": 38.0
+    },
+    {
+      "board": "Expert 30x16/99",
+      "segments": 4,
+      "thr": 0.002,
+      "wins": 231,
+      "games": 1000,
+      "win_rate": 0.231,
+      "ci95": [
+        0.20593602321985893,
+        0.2581228482196192
+      ],
+      "progress": 0.5598241424560547,
+      "seconds": 121.3
+    },
+    {
+      "board": "Intermediate 16x16/40",
+      "segments": 2,
+      "thr": 0.0005,
+      "wins": 688,
+      "games": 1000,
+      "win_rate": 0.688,
+      "ci95": [
+        0.6586102734255813,
+        0.7159508127059359
+      ],
+      "progress": 0.7995740356445312,
+      "seconds": 19.7
+    },
+    {
+      "board": "Intermediate 15x13/40",
+      "segments": 2,
+      "thr": 0.0005,
+      "wins": 393,
+      "games": 1000,
+      "win_rate": 0.393,
+      "ci95": [
+        0.3631922950067575,
+        0.4236266612907302
+      ],
+      "progress": 0.5947354736328125,
+      "seconds": 21.9
+    },
+    {
+      "board": "Expert 30x16/99",
+      "segments": 2,
+      "thr": 0.0005,
+      "wins": 248,
+      "games": 1000,
+      "win_rate": 0.248,
+      "ci95": [
+        0.2222317896325405,
+        0.27569696725500037
+      ],
+      "progress": 0.5501811065673828,
+      "seconds": 75.1
+    },
+    {
+      "board": "Intermediate 16x16/40",
+      "segments": 4,
+      "thr": 0.0005,
+      "wins": 714,
+      "games": 1000,
+      "win_rate": 0.714,
+      "ci95": [
+        0.6852143011615499,
+        0.741147786243475
+      ],
+      "progress": 0.8219907531738281,
+      "seconds": 38.9
+    },
+    {
+      "board": "Intermediate 15x13/40",
+      "segments": 4,
+      "thr": 0.0005,
+      "wins": 387,
+      "games": 1000,
+      "win_rate": 0.387,
+      "ci95": [
+        0.35729863821178737,
+        0.417566240868737
+      ],
+      "progress": 0.5961160888671875,
+      "seconds": 42.1
+    },
+    {
+      "board": "Expert 30x16/99",
+      "segments": 4,
+      "thr": 0.0005,
+      "wins": 255,
+      "games": 1000,
+      "win_rate": 0.255,
+      "ci95": [
+        0.228958076921478,
+        0.28291710338585335
+      ],
+      "progress": 0.5691049652099609,
+      "seconds": 151.3
+    }
+  ]
+}

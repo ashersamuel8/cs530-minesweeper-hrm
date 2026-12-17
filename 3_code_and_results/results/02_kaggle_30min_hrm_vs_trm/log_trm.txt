@@ -1,0 +1,54 @@
+TRM cfg {'arch': 'trm', 'cin': 12, 'd': 736, 'blocks': 2, 'N': None, 'T': 2, 'n': 3}  params 21,213,729  device Tesla T4  budget 30.0 min  segments 2
+t   1.33m  it     50  upd    100  lr 1.49e-04  loss 0.6445  0.63 it/s
+t   2.48m  it    100  upd    200  lr 2.96e-04  loss 0.6175  0.67 it/s
+t   3.59m  it    150  upd    300  lr 2.91e-04  loss 0.5356  0.70 it/s
+t   4.74m  it    200  upd    400  lr 2.84e-04  loss 0.4340  0.70 it/s
+t   5.87m  it    250  upd    500  lr 2.75e-04  loss 0.3297  0.71 it/s
+  [curve] Beginner 9x9/10          win    23/400   =   5.8%  (95% CI  3.9- 8.5)  progress  64.4%  [12s]
+  [curve] Intermediate 16x16/40    win     0/300   =   0.0%  (95% CI  0.0- 1.3)  progress  28.3%  [38s]
+  [curve] Expert 30x16/99          win     0/200   =   0.0%  (95% CI  0.0- 1.9)  progress   6.9%  [29s]
+t   6.98m  it    300  upd    600  lr 2.66e-04  loss 0.3109  0.72 it/s
+t   8.05m  it    350  upd    700  lr 2.55e-04  loss 0.2997  0.72 it/s
+t   9.14m  it    400  upd    800  lr 2.43e-04  loss 0.2584  0.73 it/s
+t  10.21m  it    450  upd    900  lr 2.30e-04  loss 0.1986  0.73 it/s
+t  11.25m  it    500  upd   1000  lr 2.17e-04  loss 0.1502  0.74 it/s
+  [curve] Beginner 9x9/10          win    87/400   =  21.8%  (95% CI 18.0-26.1)  progress  73.4%  [14s]
+  [curve] Intermediate 16x16/40    win     0/300   =   0.0%  (95% CI  0.0- 1.3)  progress  31.5%  [35s]
+  [curve] Expert 30x16/99          win     0/200   =   0.0%  (95% CI  0.0- 1.9)  progress   7.8%  [29s]
+t  12.33m  it    550  upd   1100  lr 2.03e-04  loss 0.1867  0.74 it/s
+t  13.40m  it    600  upd   1200  lr 1.88e-04  loss 0.2133  0.75 it/s
+t  14.45m  it    650  upd   1300  lr 1.73e-04  loss 0.1745  0.75 it/s
+t  15.51m  it    700  upd   1400  lr 1.58e-04  loss 0.1354  0.75 it/s
+t  16.58m  it    750  upd   1500  lr 1.43e-04  loss 0.1416  0.75 it/s
+t  17.64m  it    800  upd   1600  lr 1.28e-04  loss 0.1843  0.76 it/s
+  [curve] Beginner 9x9/10          win   205/400   =  51.2%  (95% CI 46.4-56.1)  progress  81.1%  [14s]
+  [curve] Intermediate 16x16/40    win    19/300   =   6.3%  (95% CI  4.1- 9.7)  progress  52.3%  [61s]
+  [curve] Expert 30x16/99          win     0/200   =   0.0%  (95% CI  0.0- 1.9)  progress  14.3%  [64s]
+t  18.70m  it    850  upd   1700  lr 1.14e-04  loss 0.1956  0.76 it/s
+t  19.76m  it    900  upd   1800  lr 1.01e-04  loss 0.1683  0.76 it/s
+t  20.82m  it    950  upd   1900  lr 8.79e-05  loss 0.1425  0.76 it/s
+t  21.88m  it   1000  upd   2000  lr 7.62e-05  loss 0.1559  0.76 it/s
+t  22.93m  it   1050  upd   2100  lr 6.55e-05  loss 0.1793  0.76 it/s
+t  24.00m  it   1100  upd   2200  lr 5.59e-05  loss 0.1780  0.76 it/s
+  [curve] Beginner 9x9/10          win   289/400   =  72.2%  (95% CI 67.7-76.4)  progress  90.4%  [17s]
+  [curve] Intermediate 16x16/40    win    60/300   =  20.0%  (95% CI 15.9-24.9)  progress  64.2%  [72s]
+  [curve] Expert 30x16/99          win     0/200   =   0.0%  (95% CI  0.0- 1.9)  progress  18.1%  [74s]
+t  25.07m  it   1150  upd   2300  lr 4.77e-05  loss 0.1621  0.76 it/s
+t  26.14m  it   1200  upd   2400  lr 4.10e-05  loss 0.1640  0.77 it/s
+t  27.19m  it   1250  upd   2500  lr 3.59e-05  loss 0.1840  0.77 it/s
+t  28.27m  it   1300  upd   2600  lr 3.23e-05  loss 0.1849  0.77 it/s
+t  29.33m  it   1350  upd   2700  lr 3.04e-05  loss 0.1752  0.77 it/s
+training done: 1381 iterations, 2762 updates in 30.0 min
+  [pick] ema weights: 16x16/40 win 37.8%  30x16/99 win 0.0%
+  [pick] raw weights: 16x16/40 win 23.2%  30x16/99 win 0.0%
+  [pick] using ema weights for the final evaluation
+saved ./trm.pt
+Beginner 8x8/10          win  1850/3000  =  61.7%  (95% CI 59.9-63.4)  progress  80.4%  [86s]
+Beginner 9x9/10          win  2397/3000  =  79.9%  (95% CI 78.4-81.3)  progress  89.4%  [100s]
+Intermediate 16x16/40    win   575/1562  =  36.8%  (95% CI 34.5-39.2)  progress  69.6%  [342s]
+Intermediate 15x13/40    win    60/1025  =   5.9%  (95% CI  4.6- 7.5)  progress  43.4%  [156s]
+Expert 30x16/99          win     4/832   =   0.5%  (95% CI  0.2- 1.2)  progress  26.8%  [390s]
+Dense 16x16/50           win    55/781   =   7.0%  (95% CI  5.5- 9.1)  progress  45.3%  [172s]
+Expert-lite 30x16/80     win    52/416   =  12.5%  (95% CI  9.7-16.0)  progress  54.8%  [224s]
+Large 24x24/90           win    63/347   =  18.2%  (95% CI 14.5-22.6)  progress  62.6%  [209s]
+done

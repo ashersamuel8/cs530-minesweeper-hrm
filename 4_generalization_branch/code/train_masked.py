@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""Fresh HRM/TRM supervised baseline on frozen masked-board protocol.
+
+Training selects checkpoints on validation only. No legacy --init checkpoints
+are accepted. A separate registration is required for held-out evaluation.
+"""
+import argparse
+import collections
+import copy
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import random
+import signal
+import time
+
+import torch
+
+from minesweeper_rm import build, autocast, make_scaler, encode, policy_clicks, flood
+from masked_minesweeper import Pool, pack, masked_loss, won
+from random_boards.generator import load_manifest
+from random_boards.protocol import TrainingSampler, verify_seal, sha
+from random_boards.benchmark import summarize, mask_interval
+
+FORMAT = "masked-hrm-trm-v1"
+
+
+def atomic_save(value,path):
+    path = Path(path)
+    torch.save(value,str(path)+".tmp")
+    os.replace(str(path)+".tmp",path)
+
+
+def selection(configs,games,limit):
+    """Deterministic balanced validation subset; full evaluation when limit=0."""
+    if not limit or limit>=len(games):
+        return games
+    strata = collections.defaultdict(list)
+    for g in games:
+        c = configs[g["config_id"]]
+        strata[(c.get("suite"),c["size"],c["mode"],c["method"])].append(g)
+    rng = random.Random(4001)
+    for items in strata.values():
+        rng.shuffle(items)
+    result = []
+    while len(result)<limit:
+        for key in sorted(strata):
+            if strata[key] and len(result)<limit:
+                result.append(strata[key].pop())
+    return result
+
+
+@torch.inference_mode()
+def play_records(model,configs,games,device,segments=2,threshold=.002,batch_size=8,cancel=None):
+    model.eval()
+    rows = []
+    for start in range(0,len(games),batch_size):
+        if cancel and cancel():
+            raise InterruptedError("validation interrupted for checkpointing")
+        chunk = games[start:start+batch_size]
+        if device.startswith("cuda"):
+            torch.cuda.synchronize()
+        t0 = time.perf_counter()
+        b = pack([(configs[g["config_id"]],g) for g in chunk],device)
+        B,H,W = b["mask"].shape
+        states = model.init_state(B,H,W,b["mask"][:,None])
+        success = won(b)
+        lost = torch.zeros(B,dtype=torch.bool,device=device)
+        probes = torch.zeros(B,dtype=torch.long,device=device)
+        for _ in range(H*W):
+            if cancel and cancel():
+                raise InterruptedError("validation interrupted for checkpointing")
+            idx = (~success & ~lost).nonzero().flatten()
+            if not len(idx):
+                break
+            mask,rev,mi,counts = b["mask"][idx],b["rev"][idx],b["mines"][idx],b["counts"][idx]
+            x = encode(rev,counts,b["totals"][idx],mask)
+            st = [z[idx] for z in states]
+            with autocast(device.startswith("cuda")):
+                for _ in range(segments):
+                    st,logits = model.segment(st,x,mask[:,None])
+            for k in range(2):
+                states[k][idx] = st[k].to(states[k].dtype)
+            clicks = policy_clicks(logits.float().sigmoid(),rev,threshold,mask)
+            if bool((clicks & ~mask).any()):
+                raise RuntimeError("invalid action escaped masking")
+            hit = (clicks & mi).flatten(1).any(1)
+            nr = flood(rev | (clicks & ~mi),mi,counts,mask)
+            b["rev"][idx] = nr
+            probes[idx] += clicks.flatten(1).sum(1)
+            lost[idx] = hit
+            success[idx] = ~(mask & ~mi & ~nr).flatten(1).any(1) & ~hit
+        if device.startswith("cuda"):
+            torch.cuda.synchronize()
+        elapsed = time.perf_counter()-t0
+        for i,g in enumerate(chunk):
+            status = "win" if success[i] else "mine_loss" if lost[i] else "error"
+            rows.append(dict(id=g["id"],config_id=g["config_id"],status=status,
+                             wall_seconds=elapsed/len(chunk),probes=int(probes[i]),invalid_actions=0,
+                             remaining_safe=int((b["mask"][i] & ~b["mines"][i] & ~b["rev"][i]).sum())))
+    model.train()
+    return rows
+
+
+def model_cfg(arch,d=None,blocks=None):
+    return dict(arch=arch,cin=12,d=d or (192 if arch=="hrm" else 384),blocks=blocks or (4 if arch=="hrm" else 2),
+                N=2 if arch=="hrm" else None,T=2,n=3 if arch=="trm" else None)
+
+
+def train(a):
+    if min(a.updates,a.batch_size,a.segments,a.save_every,a.validate_every,a.max_moves,a.log_every,a.threads)<1:
+        raise ValueError("budgets and intervals must be positive")
+    if not 0<=a.p_agent<=1 or a.lr<=0 or not 0<=a.ema<1 or not 0<=a.threshold<1:
+        raise ValueError("invalid training hyperparameters")
+    if a.validation_games<0:
+        raise ValueError("validation games must be nonnegative")
+    verify_seal(a.release)
+    device = a.device or ("cuda" if torch.cuda.is_available() else "cpu")
+    if device.startswith("cuda") and not torch.cuda.is_available():
+        raise RuntimeError("CUDA requested but unavailable; obtain a Slurm GPU allocation")
+    torch.set_num_threads(a.threads)
+    torch.manual_seed(a.seed)
+    random.seed(a.seed)
+    cfg = model_cfg(a.arch,a.d,a.blocks)
+    settings = dict(cfg=cfg,updates=a.updates,batch_size=a.batch_size,segments=a.segments,lr=a.lr,
+                    ema=a.ema,seed=a.seed,p_agent=a.p_agent,max_moves=a.max_moves,
+                    threshold=a.threshold,validate_every=a.validate_every,validation_games=a.validation_games,
+                    save_every=a.save_every,threads=a.threads,
+                    release_hash=sha(Path(a.release)/"release.json"),format=FORMAT)
+    out = Path(a.out); out.mkdir(parents=True,exist_ok=True)
+    latest = out/"latest.pt"
+    previous = torch.load(latest,map_location="cpu",weights_only=True) if a.resume and latest.exists() else None
+    if latest.exists() and not a.resume:
+        raise FileExistsError("run exists; pass --resume or choose a new output directory")
+    if previous and previous["settings"] != settings:
+        raise ValueError("resume settings/release do not match; budgets cannot be silently changed")
+    model = build(cfg).to(device)
+    ema = copy.deepcopy(model).requires_grad_(False)
+    opt = torch.optim.AdamW(model.parameters(),lr=a.lr,betas=(.9,.95),weight_decay=.01)
+    scaler = make_scaler(device.startswith("cuda"))
+    sampler = TrainingSampler(a.release,seed=a.seed)
+    pool = Pool(sampler,model,a.batch_size,device,a.p_agent,a.max_moves)
+    step,best_score,history = 0,-1.,[]
+    if previous:
+        model.load_state_dict(previous["model"]); ema.load_state_dict(previous["ema"])
+        opt.load_state_dict(previous["optimizer"]); scaler.load_state_dict(previous["scaler"])
+        pool.load_state_dict(previous["pool"]); sampler.load_state_dict(previous["sampler"])
+        torch.set_rng_state(previous["torch_rng"])
+        if device.startswith("cuda") and previous["cuda_rng"] is not None:
+            torch.cuda.set_rng_state_all(previous["cuda_rng"])
+        random.setstate(previous["python_rng"])
+        step,best_score,history = previous["step"],previous["best_score"],previous["history"]
+    _,vconfigs,vgames = load_manifest(Path(a.release)/"validation")
+    vgames = selection(vconfigs,vgames,a.validation_games)
+    provenance = dict(settings=settings,device=device,torch=torch.__version__,
+                      gpu=torch.cuda.get_device_name(0) if device.startswith("cuda") else None,
+                      parameters=sum(p.numel() for p in model.parameters()),
+                      validation_ids=[g["id"] for g in vgames],
+                      sources={p.name:sha(p) for p in (Path(__file__),Path(__file__).with_name("minesweeper_rm.py"),
+                                                     Path(__file__).with_name("masked_minesweeper.py"),
+                                                     Path(__file__).parent/"random_boards/protocol.py",
+                                                     Path(__file__).parent/"random_boards/generator.py")})
+    if previous:
+        old = json.loads((out/"run.json").read_text())
+        if old["sources"] != provenance["sources"]:
+            raise ValueError("training source changed; use the original source to resume")
+    else:
+        (out/"run.json").write_text(json.dumps(provenance,indent=2)+"\n")
+    stopped = [False]
+    def stop(signum,frame):
+        stopped[0] = True
+    for sig in (signal.SIGTERM,signal.SIGINT,getattr(signal,"SIGUSR1",signal.SIGTERM)):
+        signal.signal(sig,stop)
+
+    def save():
+        atomic_save(dict(format=FORMAT,settings=settings,step=step,
+                         model=model.state_dict(),ema=ema.state_dict(),optimizer=opt.state_dict(),
+                         scaler=scaler.state_dict(),pool=pool.state_dict(),sampler=sampler.state_dict(),
+                         torch_rng=torch.get_rng_state(),cuda_rng=torch.cuda.get_rng_state_all() if device.startswith("cuda") else None,
+                         python_rng=random.getstate(),best_score=best_score,history=history),latest)
+    def validate():
+        nonlocal best_score
+        try:
+            rows = play_records(ema,vconfigs,vgames,device,a.segments,a.threshold,a.batch_size,
+                                cancel=lambda:stopped[0])
+        except InterruptedError:
+            print("validation interrupted; saving training state",flush=True)
+            ema.train()
+            return
+        score = sum(r["status"]=="win" for r in rows)/len(rows)
+        history.append(dict(step=step,validation_win_rate=score,games=len(rows)))
+        if score>best_score:
+            best_score=score
+            atomic_save(dict(format=FORMAT,cfg=cfg,weights=ema.state_dict(),step=step,
+                             settings=settings,validation_win_rate=score),out/"best.pt")
+        (out/"validation_history.json").write_text(json.dumps(history,indent=2)+"\n")
+        print(json.dumps(history[-1]),flush=True)
+
+    print(json.dumps(provenance,default=str),flush=True)
+    t0 = time.monotonic()
+    loss_value = None
+    while step<a.updates and not stopped[0]:
+        pool.advance(a.threshold)
+        x,mask = pool.observations(),pool.board["mask"][:,None]
+        st = pool.state
+        for _ in range(min(a.segments,a.updates-step)):
+            lr = a.lr*min(1.,(step+1)/max(1,min(200,a.updates//10)))*(.1+.45*(1+math.cos(math.pi*step/a.updates)))
+            for group in opt.param_groups:
+                group["lr"] = lr
+            with autocast(device.startswith("cuda")):
+                st,logits = model.segment([z.detach() for z in st],x,mask)
+            loss = masked_loss(logits,pool.board)
+            if not torch.isfinite(loss):
+                raise RuntimeError("nonfinite loss")
+            opt.zero_grad(set_to_none=True)
+            scaler.scale(loss).backward(); scaler.unscale_(opt)
+            torch.nn.utils.clip_grad_norm_(model.parameters(),1.)
+            scaler.step(opt); scaler.update()
+            with torch.no_grad():
+                decay = min(a.ema,(1+step)/(10+step))
+                for e,p in zip(ema.parameters(),model.parameters()):
+                    e.mul_(decay).add_(p,alpha=1-decay)
+            step+=1
+            loss_value=float(loss.detach())
+        pool.state = [z.detach() for z in st]
+        pool.pm = logits.detach().float().sigmoid()
+        if step%a.log_every<a.segments or step==a.updates:
+            print(f"step={step}/{a.updates} loss={loss_value:.6f} lr={lr:.3g} elapsed={time.monotonic()-t0:.1f}s",flush=True)
+        if step%a.validate_every<a.segments or step==a.updates:
+            validate()
+        if step%a.save_every<a.segments or step==a.updates or stopped[0]:
+            save()
+        if a.stop_after and step>=a.stop_after:
+            stopped[0]=True
+    save()
+    if step==a.updates and not history:
+        validate(); save()
+    summary = dict(step=step,target_updates=a.updates,complete=step==a.updates,
+                   best_validation_win_rate=best_score,elapsed_seconds=time.monotonic()-t0,loss=loss_value)
+    (out/"summary.json").write_text(json.dumps(summary,indent=2)+"\n")
+    print(json.dumps(summary),flush=True)
+
+
+def load_model(path,device):
+    ck = torch.load(path,map_location="cpu",weights_only=True)
+    if ck.get("format") != FORMAT or "weights" not in ck:
+        raise ValueError("use a masked-training best.pt checkpoint, not a historical or resume checkpoint")
+    model = build(ck["cfg"]).to(device)
+    model.load_state_dict(ck["weights"])
+    return model,ck
+
+
+def register(a):
+    verify_seal(a.release)
+    _,ck = load_model(a.ckpt,"cpu")
+    if ck["settings"]["release_hash"] != sha(Path(a.release)/"release.json"):
+        raise ValueError("checkpoint/release mismatch")
+    record = dict(format=FORMAT,checkpoint_hash=sha(a.ckpt),release_hash=sha(Path(a.release)/"release.json"),
+                  segments=a.segments or ck["settings"]["segments"],
+                  threshold=ck["settings"]["threshold"] if a.threshold is None else a.threshold,
+                  batch_size=a.batch_size,device=a.device,
+                  precision="cuda-fp16" if a.device.startswith("cuda") else "cpu-fp32",step=ck["step"],
+                  selection="validation only",note=a.note)
+    with Path(a.out).open("x") as f:
+        json.dump(record,f,indent=2)
+
+
+def evaluate(a):
+    verify_seal(a.release)
+    device=a.device or ("cuda" if torch.cuda.is_available() else "cpu")
+    torch.set_num_threads(a.threads)
+    model,ck=load_model(a.ckpt,device)
+    if ck["settings"]["release_hash"] != sha(Path(a.release)/"release.json"):
+        raise ValueError("checkpoint/release mismatch")
+    segments=a.segments or ck["settings"]["segments"]
+    threshold=ck["settings"]["threshold"] if a.threshold is None else a.threshold
+    if a.split=="test":
+        if not a.registration or a.games:
+            raise ValueError("held-out evaluation requires --registration and all games (--games 0)")
+        r=json.loads(Path(a.registration).read_text())
+        for key,expected in dict(format=FORMAT,checkpoint_hash=sha(a.ckpt),release_hash=sha(Path(a.release)/"release.json"),
+                                 segments=segments,threshold=threshold,batch_size=a.batch_size,device=device,
+                                 precision="cuda-fp16" if device.startswith("cuda") else "cpu-fp32").items():
+            if r.get(key)!=expected:
+                raise ValueError(f"registration mismatch: {key}")
+    out=Path(a.out); out.mkdir(parents=True,exist_ok=False)
+    _,configs,games=load_manifest(Path(a.release)/a.split)
+    games=selection(configs,games,a.games)
+    rows=play_records(model,configs,games,device,segments,threshold,a.batch_size)
+    (out/"games.jsonl").write_text("".join(json.dumps(r)+"\n" for r in rows))
+    groups=collections.defaultdict(list)
+    for row in rows:
+        groups[configs[row["config_id"]]["suite"]].append(row)
+    overall=summarize(rows); overall["mask_bootstrap_ci95"]=mask_interval(rows,configs)
+    suites={k:summarize(v) for k,v in groups.items()}
+    for key,values in groups.items():
+        suites[key]["mask_bootstrap_ci95"]=mask_interval(values,configs)
+    result=dict(split=a.split,checkpoint_hash=sha(a.ckpt),release_hash=sha(Path(a.release)/"release.json"),
+                settings=dict(segments=segments,threshold=threshold,batch_size=a.batch_size,device=device),
+                overall=overall,suites=suites,timing="Batched amortized wall time per game; not single-game latency")
+    (out/"summary.json").write_text(json.dumps(result,indent=2)+"\n")
+    print(json.dumps(result,indent=2))
+
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    sub=ap.add_subparsers(dest="command",required=True)
+    t=sub.add_parser("train")
+    t.add_argument("--release",required=True); t.add_argument("--out",required=True)
+    t.add_argument("--arch",choices=["hrm","trm"],default="hrm")
+    t.add_argument("--d",type=int); t.add_argument("--blocks",type=int)
+    t.add_argument("--updates",type=int,default=10000); t.add_argument("--batch-size",type=int,default=8)
+    t.add_argument("--segments",type=int,default=2); t.add_argument("--lr",type=float,default=3e-4)
+    t.add_argument("--ema",type=float,default=.999); t.add_argument("--seed",type=int,default=0)
+    t.add_argument("--p-agent",type=float,default=0.); t.add_argument("--max-moves",type=int,default=64)
+    t.add_argument("--threshold",type=float,default=.002)
+    t.add_argument("--save-every",type=int,default=200); t.add_argument("--validate-every",type=int,default=1000)
+    t.add_argument("--validation-games",type=int,default=144,help="0 uses all 2,400 validation games")
+    t.add_argument("--log-every",type=int,default=20); t.add_argument("--threads",type=int,default=4)
+    t.add_argument("--device"); t.add_argument("--resume",action="store_true")
+    t.add_argument("--stop-after",type=int,default=0,help="controlled interruption for testing; not the LR budget")
+    for name in ("register","eval"):
+        p=sub.add_parser(name)
+        p.add_argument("--release",required=True); p.add_argument("--ckpt",required=True)
+        p.add_argument("--out",required=True); p.add_argument("--segments",type=int)
+        p.add_argument("--threshold",type=float); p.add_argument("--batch-size",type=int,default=8)
+        if name=="register":
+            p.add_argument("--note",default="")
+            p.add_argument("--device",default="cuda",help="lock final evaluation device/precision; does not allocate a GPU")
+        else:
+            p.add_argument("--split",choices=["validation","test"],default="validation")
+            p.add_argument("--games",type=int,default=0); p.add_argument("--registration")
+            p.add_argument("--device"); p.add_argument("--threads",type=int,default=4)
+    a=ap.parse_args()
+    if a.command in ("register","eval"):
+        if a.batch_size<1 or (a.segments is not None and a.segments<1) or (a.threshold is not None and not 0<=a.threshold<1):
+            ap.error("batch size/segments must be positive and threshold in [0,1)")
+        if a.command=="eval" and (a.games<0 or a.threads<1):
+            ap.error("games must be nonnegative and threads positive")
+    {"train":train,"register":register,"eval":evaluate}[a.command](a)
+
+
+if __name__=="__main__":
+    main()

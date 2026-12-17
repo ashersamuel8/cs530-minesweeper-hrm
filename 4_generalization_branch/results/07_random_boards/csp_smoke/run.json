@@ -1,0 +1,16 @@
+{
+  "manifest": "/Users/hanwang/Downloads/minesweeper_hrm_project/results/07_random_boards/development_v1",
+  "manifest_hashes": {
+    "configs.jsonl": "1634acf6131d806e5542e0902cb3121bd3f54546f75e1a9242ba65aea73b5a77",
+    "games.jsonl": "0e1222e2b423d8f6ea67a41073f4b3ffaa688c63d3eddfc4913a7673cf999cb0"
+  },
+  "mode": "smoke",
+  "timeout_seconds": 10,
+  "expected_games": 96,
+  "solver": "Studholme CSP with missing-cell BoardPosition adaptation",
+  "source_hashes": {
+    "code/classical_benchmark/masked_src/csp/BoardPosition.java": "f3f0d09dbebb331c92fcbe81e9c8a867f2573aace29b757dfff94eed60f322a0",
+    "code/classical_benchmark/map/MaskedWorker.java": "4653e4b12f239408522dcad8a056aa86fda01840927d7edb499cb96cdb459a22",
+    "third_party/PGMS-CSPStrategy/pgms-csp.jar": "8487feef386ece3d142821349fe573bf28e1d208ec380982117fd4aaf33e00b5"
+  }
+}

@@ -1,0 +1,15 @@
+strategy=sp.SinglePointStrategy board=8x8/10 games=2000 wins=805 win_rate=0.4025 mean_ms=0.0413 median_ms=0.0431 p99_ms=0.142 max_ms=1.423 probes_per_game=38.67 games_per_s=24205.4
+strategy=eqn.EqnStrategy board=8x8/10 games=2000 wins=1433 win_rate=0.7165 mean_ms=0.3233 median_ms=0.2971 p99_ms=1.412 max_ms=5.268 probes_per_game=45.73 games_per_s=3093.2
+strategy=csp.CSPStrategy board=8x8/10 games=2000 wins=1625 win_rate=0.8125 mean_ms=0.0592 median_ms=0.0412 p99_ms=0.293 max_ms=1.578 probes_per_game=47.86 games_per_s=16881.3
+strategy=sp.SinglePointStrategy board=9x9/10 games=2000 wins=1322 win_rate=0.6610 mean_ms=0.0655 median_ms=0.0677 p99_ms=0.171 max_ms=1.131 probes_per_game=61.37 games_per_s=15260.6
+strategy=eqn.EqnStrategy board=9x9/10 games=2000 wins=1640 win_rate=0.8200 mean_ms=0.3588 median_ms=0.3494 p99_ms=1.253 max_ms=4.219 probes_per_game=62.85 games_per_s=2787.3
+strategy=csp.CSPStrategy board=9x9/10 games=2000 wins=1830 win_rate=0.9150 mean_ms=0.0478 median_ms=0.0319 p99_ms=0.230 max_ms=1.405 probes_per_game=66.29 games_per_s=20923.4
+strategy=sp.SinglePointStrategy board=16x16/40 games=2000 wins=619 win_rate=0.3095 mean_ms=0.2155 median_ms=0.2612 p99_ms=0.689 max_ms=1.744 probes_per_game=154.83 games_per_s=4639.5
+strategy=eqn.EqnStrategy board=16x16/40 games=2000 wins=1280 win_rate=0.6400 mean_ms=1.3395 median_ms=1.5842 p99_ms=3.146 max_ms=5.475 probes_per_game=161.16 games_per_s=746.6
+strategy=csp.CSPStrategy board=16x16/40 games=2000 wins=1527 win_rate=0.7635 mean_ms=0.1257 median_ms=0.1017 p99_ms=0.633 max_ms=1.359 probes_per_game=181.59 games_per_s=7954.7
+strategy=sp.SinglePointStrategy board=15x13/40 games=2000 wins=62 win_rate=0.0310 mean_ms=0.0676 median_ms=0.0060 p99_ms=0.384 max_ms=1.532 probes_per_game=49.00 games_per_s=14799.5
+strategy=eqn.EqnStrategy board=15x13/40 games=2000 wins=739 win_rate=0.3695 mean_ms=0.8492 median_ms=1.0606 p99_ms=2.374 max_ms=6.738 probes_per_game=93.61 games_per_s=1177.6
+strategy=csp.CSPStrategy board=15x13/40 games=2000 wins=903 win_rate=0.4515 mean_ms=0.1778 median_ms=0.1076 p99_ms=1.182 max_ms=3.503 probes_per_game=99.08 games_per_s=5625.2
+strategy=sp.SinglePointStrategy board=30x16/99 games=2000 wins=11 win_rate=0.0055 mean_ms=0.1255 median_ms=0.0073 p99_ms=0.868 max_ms=2.046 probes_per_game=90.27 games_per_s=7970.1
+strategy=eqn.EqnStrategy board=30x16/99 games=2000 wins=529 win_rate=0.2645 mean_ms=3.2209 median_ms=4.4109 p99_ms=7.855 max_ms=10.067 probes_per_game=204.63 games_per_s=310.5
+strategy=csp.CSPStrategy board=30x16/99 games=2000 wins=688 win_rate=0.3440 mean_ms=0.3433 median_ms=0.2390 p99_ms=1.782 max_ms=26.030 probes_per_game=232.83 games_per_s=2912.8

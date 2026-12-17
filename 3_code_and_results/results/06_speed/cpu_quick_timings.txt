@@ -1,0 +1,11 @@
+# bench_fast.py on the local CPU (10 threads, fp32), 2-3 repeats per entry; large 16x16 and TRM 9x9 are outliers
+HRM medium 9x9       2.59 GMAC/move      55.6 ms/move (1 board)
+HRM medium 16x16     8.19 GMAC/move     106.6 ms/move (1 board)
+HRM medium 30x16    15.35 GMAC/move     154.1 ms/move (1 board)
+HRM large  9x9      10.36 GMAC/move     152.7 ms/move (1 board)
+HRM large  16x16    32.72 GMAC/move    1772.3 ms/move (1 board)
+HRM large  30x16    61.34 GMAC/move     508.3 ms/move (1 board)
+TRM        9x9      25.39 GMAC/move    2206.2 ms/move (1 board)
+TRM        16x16    80.21 GMAC/move     765.1 ms/move (1 board)
+TRM        30x16   150.38 GMAC/move    3469.0 ms/move (1 board)
+HRM medium expert: 28.6 moves per game over 8 games (2 won)

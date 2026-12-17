@@ -1,0 +1,7 @@
+run,board,"segments 2, thr 0.002 (default)","segments 4, thr 0.002","segments 2, thr 0.0005","segments 4, thr 0.0005"
+hrm_large,Intermediate 16x16/40,68.2% (n=4000),66.9% (n=1000),69.4% (n=1000),70.6% (n=1000)
+hrm_large,Intermediate 15x13/40,36.2% (n=4000),35.1% (n=1000),37.6% (n=1000),34.3% (n=1000)
+hrm_large,Expert 30x16/99,21.6% (n=3000),19.8% (n=832),22.6% (n=1000),18.0% (n=832)
+hrm_medium,Intermediate 16x16/40,71.4% (n=4000),70.4% (n=1000),68.8% (n=1000),71.4% (n=1000)
+hrm_medium,Intermediate 15x13/40,40.8% (n=4000),41.4% (n=1000),39.3% (n=1000),38.7% (n=1000)
+hrm_medium,Expert 30x16/99,25.2% (n=3000),23.1% (n=1000),24.8% (n=1000),25.5% (n=1000)

@@ -1,0 +1,26 @@
+HRM params: 41,633  threads 10  train budget 210.0s
+it   100  t   11.2s  lr 1.99e-03  loss(final seg, ema) 0.5590
+it   200  t   22.2s  lr 1.95e-03  loss(final seg, ema) 0.4038
+it   300  t   35.0s  lr 1.88e-03  loss(final seg, ema) 0.3034
+it   400  t   45.2s  lr 1.80e-03  loss(final seg, ema) 0.2747
+it   500  t   56.3s  lr 1.70e-03  loss(final seg, ema) 0.2276
+it   600  t   67.5s  lr 1.58e-03  loss(final seg, ema) 0.2496
+it   700  t   77.8s  lr 1.46e-03  loss(final seg, ema) 0.2180
+it   800  t   90.5s  lr 1.29e-03  loss(final seg, ema) 0.1855
+it   900  t  102.4s  lr 1.14e-03  loss(final seg, ema) 0.2278
+it  1000  t  116.5s  lr 9.46e-04  loss(final seg, ema) 0.1850
+it  1100  t  130.1s  lr 7.70e-04  loss(final seg, ema) 0.1964
+it  1200  t  141.1s  lr 6.37e-04  loss(final seg, ema) 0.2149
+it  1300  t  152.2s  lr 5.16e-04  loss(final seg, ema) 0.1796
+it  1400  t  163.2s  lr 4.12e-04  loss(final seg, ema) 0.2138
+it  1500  t  173.9s  lr 3.28e-04  loss(final seg, ema) 0.1915
+it  1600  t  185.4s  lr 2.60e-04  loss(final seg, ema) 0.1881
+it  1700  t  196.3s  lr 2.19e-04  loss(final seg, ema) 0.2095
+it  1800  t  206.7s  lr 2.01e-04  loss(final seg, ema) 0.1713
+training done: 1828 iterations in 211.7s
+Beginner 8x8/10          win  1450/2000  =  72.5%  (95% CI 70.5-74.4)  [6s]
+Beginner 9x9/10          win   843/1000  =  84.3%  (95% CI 81.9-86.4)  [3s]
+Intermediate 16x16/40    win   552/1000  =  55.2%  (95% CI 52.1-58.3)  [24s]
+Intermediate 15x13/40    win   110/600   =  18.3%  (95% CI 15.4-21.6)  [10s]
+Expert 30x16/99          win    44/600   =   7.3%  (95% CI 5.5-9.7)  [38s]
+total wall time 294s

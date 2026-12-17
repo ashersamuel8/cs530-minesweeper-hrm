@@ -1,0 +1,177 @@
+{
+ "cfg": {
+  "arch": "hrm",
+  "cin": 12,
+  "d": 384,
+  "blocks": 4,
+  "N": 2,
+  "T": 2,
+  "n": null
+ },
+ "use": "ema_slow",
+ "S": 2,
+ "thr": 0.002,
+ "meta": {
+  "name": "hrm_large",
+  "arch": "hrm",
+  "params": 22615681,
+  "train_minutes": 436.38,
+  "iters": 100744,
+  "updates": 273582,
+  "phase_updates": 201488,
+  "phase_minutes": 136.38,
+  "init_from": "/home/nds113/minesweeper_hrm_project/checkpoints/hrm_large_22.6M_kaggle_5h.pt",
+  "prev_updates": 72094,
+  "prev_minutes": 300.0,
+  "ref_rate": 240.31333333333333,
+  "device": "NVIDIA GeForce RTX 4090",
+  "segments": 2,
+  "thr": 0.002,
+  "lr": 0.0001,
+  "ema": 0.9995,
+  "ema_slow": 0.9999,
+  "p_agent": 0.0,
+  "weights": "ema_slow",
+  "partial": false,
+  "cfg": {
+   "arch": "hrm",
+   "cin": 12,
+   "d": 384,
+   "blocks": 4,
+   "N": 2,
+   "T": 2,
+   "n": null
+  }
+ },
+ "curve": [
+  {
+   "train_min": 30.0,
+   "updates": 7008,
+   "iters": 3504,
+   "Beginner 9x9/10": 0.77625,
+   "Intermediate 16x16/40": 0.19666666666666666,
+   "Expert 30x16/99": 0.0025
+  },
+  {
+   "train_min": 60.0,
+   "updates": 14232,
+   "iters": 7116,
+   "Beginner 9x9/10": 0.755,
+   "Intermediate 16x16/40": 0.21833333333333332,
+   "Expert 30x16/99": 0.0
+  },
+  {
+   "train_min": 90.0,
+   "updates": 21480,
+   "iters": 10740,
+   "Beginner 9x9/10": 0.82875,
+   "Intermediate 16x16/40": 0.38,
+   "Expert 30x16/99": 0.005
+  },
+  {
+   "train_min": 120.01,
+   "updates": 28726,
+   "iters": 14363,
+   "Beginner 9x9/10": 0.8375,
+   "Intermediate 16x16/40": 0.37666666666666665,
+   "Expert 30x16/99": 0.0075
+  },
+  {
+   "train_min": 150.0,
+   "updates": 35966,
+   "iters": 17983,
+   "Beginner 9x9/10": 0.86,
+   "Intermediate 16x16/40": 0.43166666666666664,
+   "Expert 30x16/99": 0.0075
+  },
+  {
+   "train_min": 180.01,
+   "updates": 43202,
+   "iters": 21601,
+   "Beginner 9x9/10": 0.85375,
+   "Intermediate 16x16/40": 0.3983333333333333,
+   "Expert 30x16/99": 0.015
+  },
+  {
+   "train_min": 210.0,
+   "updates": 50438,
+   "iters": 25219,
+   "Beginner 9x9/10": 0.88625,
+   "Intermediate 16x16/40": 0.5216666666666666,
+   "Expert 30x16/99": 0.035
+  },
+  {
+   "train_min": 240.01,
+   "updates": 57656,
+   "iters": 28828,
+   "Beginner 9x9/10": 0.8525,
+   "Intermediate 16x16/40": 0.5716666666666667,
+   "Expert 30x16/99": 0.0675
+  },
+  {
+   "train_min": 270.0,
+   "updates": 64876,
+   "iters": 32438,
+   "Beginner 9x9/10": 0.8825,
+   "Intermediate 16x16/40": 0.5916666666666667,
+   "Expert 30x16/99": 0.1175
+  },
+  {
+   "train_min": 330.0,
+   "updates": 116326,
+   "iters": 22116,
+   "phase": 2,
+   "Beginner 9x9/10": 0.8575,
+   "Intermediate 16x16/40": 0.48333333333333334,
+   "Expert 30x16/99": 0.025,
+   "ema_fixed_mean": 0.35400000000000004,
+   "ema_fixed 16x16/40": 0.638,
+   "ema_fixed 15x13/40": 0.315,
+   "ema_fixed 30x16/99": 0.109
+  },
+  {
+   "train_min": 360.0,
+   "updates": 160698,
+   "iters": 44302,
+   "phase": 2,
+   "Beginner 9x9/10": 0.875,
+   "Intermediate 16x16/40": 0.5666666666666667,
+   "Expert 30x16/99": 0.03,
+   "ema_fixed_mean": 0.34800000000000003,
+   "ema_fixed 16x16/40": 0.668,
+   "ema_fixed 15x13/40": 0.285,
+   "ema_fixed 30x16/99": 0.091
+  },
+  {
+   "train_min": 390.0,
+   "updates": 205060,
+   "iters": 66483,
+   "phase": 2,
+   "Beginner 9x9/10": 0.83,
+   "Intermediate 16x16/40": 0.52,
+   "Expert 30x16/99": 0.045,
+   "ema_fixed_mean": 0.4073333333333333,
+   "ema_fixed 16x16/40": 0.697,
+   "ema_fixed 15x13/40": 0.367,
+   "ema_fixed 30x16/99": 0.158
+  },
+  {
+   "train_min": 420.0,
+   "updates": 249378,
+   "iters": 88642,
+   "phase": 2,
+   "Beginner 9x9/10": 0.865,
+   "Intermediate 16x16/40": 0.5833333333333334,
+   "Expert 30x16/99": 0.035,
+   "ema_fixed_mean": 0.43333333333333335,
+   "ema_fixed 16x16/40": 0.729,
+   "ema_fixed 15x13/40": 0.363,
+   "ema_fixed 30x16/99": 0.208
+  }
+ ],
+ "weight_sets": [
+  "ema",
+  "ema_slow",
+  "raw"
+ ]
+}

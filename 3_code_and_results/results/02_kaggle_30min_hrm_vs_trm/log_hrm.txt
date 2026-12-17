@@ -1,0 +1,96 @@
+HRM cfg {'arch': 'hrm', 'cin': 12, 'd': 384, 'blocks': 4, 'N': 2, 'T': 2, 'n': None}  params 22,615,681  device Tesla T4  budget 30.0 min  segments 2
+t   0.54m  it     50  upd    100  lr 1.50e-04  loss 0.6031  1.55 it/s
+t   1.03m  it    100  upd    200  lr 2.99e-04  loss 0.5291  1.62 it/s
+t   1.51m  it    150  upd    300  lr 2.98e-04  loss 0.4174  1.65 it/s
+t   1.98m  it    200  upd    400  lr 2.97e-04  loss 0.2842  1.68 it/s
+t   2.45m  it    250  upd    500  lr 2.96e-04  loss 0.2413  1.70 it/s
+t   2.90m  it    300  upd    600  lr 2.94e-04  loss 0.2624  1.72 it/s
+t   3.34m  it    350  upd    700  lr 2.92e-04  loss 0.1839  1.74 it/s
+t   3.78m  it    400  upd    800  lr 2.90e-04  loss 0.1250  1.76 it/s
+t   4.21m  it    450  upd    900  lr 2.87e-04  loss 0.1373  1.78 it/s
+t   4.64m  it    500  upd   1000  lr 2.84e-04  loss 0.1547  1.79 it/s
+t   5.08m  it    550  upd   1100  lr 2.81e-04  loss 0.1845  1.80 it/s
+t   5.52m  it    600  upd   1200  lr 2.78e-04  loss 0.1615  1.81 it/s
+t   5.95m  it    650  upd   1300  lr 2.75e-04  loss 0.1229  1.82 it/s
+  [curve] Beginner 9x9/10          win   241/400   =  60.2%  (95% CI 55.4-64.9)  progress  82.9%  [6s]
+  [curve] Intermediate 16x16/40    win    15/300   =   5.0%  (95% CI  3.1- 8.1)  progress  43.2%  [18s]
+  [curve] Expert 30x16/99          win     0/200   =   0.0%  (95% CI  0.0- 1.9)  progress  12.2%  [18s]
+t   6.39m  it    700  upd   1400  lr 2.71e-04  loss 0.1062  1.83 it/s
+t   6.81m  it    750  upd   1500  lr 2.67e-04  loss 0.1114  1.83 it/s
+t   7.24m  it    800  upd   1600  lr 2.63e-04  loss 0.1529  1.84 it/s
+t   7.68m  it    850  upd   1700  lr 2.59e-04  loss 0.1614  1.85 it/s
+t   8.10m  it    900  upd   1800  lr 2.54e-04  loss 0.1351  1.85 it/s
+t   8.53m  it    950  upd   1900  lr 2.50e-04  loss 0.1168  1.86 it/s
+t   8.96m  it   1000  upd   2000  lr 2.45e-04  loss 0.1292  1.86 it/s
+t   9.38m  it   1050  upd   2100  lr 2.40e-04  loss 0.1408  1.87 it/s
+t   9.81m  it   1100  upd   2200  lr 2.35e-04  loss 0.1494  1.87 it/s
+t  10.23m  it   1150  upd   2300  lr 2.30e-04  loss 0.1409  1.87 it/s
+t  10.66m  it   1200  upd   2400  lr 2.24e-04  loss 0.1267  1.88 it/s
+t  11.09m  it   1250  upd   2500  lr 2.19e-04  loss 0.1341  1.88 it/s
+t  11.51m  it   1300  upd   2600  lr 2.13e-04  loss 0.1464  1.88 it/s
+t  11.93m  it   1350  upd   2700  lr 2.08e-04  loss 0.1518  1.89 it/s
+  [curve] Beginner 9x9/10          win   301/400   =  75.2%  (95% CI 70.8-79.2)  progress  89.4%  [4s]
+  [curve] Intermediate 16x16/40    win    65/300   =  21.7%  (95% CI 17.4-26.7)  progress  59.4%  [19s]
+  [curve] Expert 30x16/99          win     0/200   =   0.0%  (95% CI  0.0- 1.9)  progress  19.4%  [28s]
+t  12.36m  it   1400  upd   2800  lr 2.02e-04  loss 0.1357  1.89 it/s
+t  12.78m  it   1450  upd   2900  lr 1.96e-04  loss 0.1251  1.89 it/s
+t  13.21m  it   1500  upd   3000  lr 1.90e-04  loss 0.1306  1.89 it/s
+t  13.63m  it   1550  upd   3100  lr 1.84e-04  loss 0.1337  1.89 it/s
+t  14.06m  it   1600  upd   3200  lr 1.78e-04  loss 0.1446  1.90 it/s
+t  14.49m  it   1650  upd   3300  lr 1.72e-04  loss 0.1395  1.90 it/s
+t  14.91m  it   1700  upd   3400  lr 1.66e-04  loss 0.1310  1.90 it/s
+t  15.34m  it   1750  upd   3500  lr 1.60e-04  loss 0.1315  1.90 it/s
+t  15.76m  it   1800  upd   3600  lr 1.54e-04  loss 0.1452  1.90 it/s
+t  16.18m  it   1850  upd   3700  lr 1.48e-04  loss 0.1425  1.91 it/s
+t  16.61m  it   1900  upd   3800  lr 1.42e-04  loss 0.1413  1.91 it/s
+t  17.03m  it   1950  upd   3900  lr 1.37e-04  loss 0.1409  1.91 it/s
+t  17.46m  it   2000  upd   4000  lr 1.31e-04  loss 0.1374  1.91 it/s
+t  17.88m  it   2050  upd   4100  lr 1.25e-04  loss 0.1378  1.91 it/s
+  [curve] Beginner 9x9/10          win   326/400   =  81.5%  (95% CI 77.4-85.0)  progress  90.2%  [4s]
+  [curve] Intermediate 16x16/40    win    87/300   =  29.0%  (95% CI 24.2-34.4)  progress  66.2%  [14s]
+  [curve] Expert 30x16/99          win     0/200   =   0.0%  (95% CI  0.0- 1.9)  progress  22.2%  [15s]
+t  18.31m  it   2100  upd   4200  lr 1.19e-04  loss 0.1430  1.91 it/s
+t  18.73m  it   2150  upd   4300  lr 1.14e-04  loss 0.1368  1.91 it/s
+t  19.16m  it   2200  upd   4400  lr 1.08e-04  loss 0.1363  1.91 it/s
+t  19.59m  it   2250  upd   4500  lr 1.03e-04  loss 0.1456  1.91 it/s
+t  20.01m  it   2300  upd   4600  lr 9.74e-05  loss 0.1448  1.92 it/s
+t  20.44m  it   2350  upd   4700  lr 9.23e-05  loss 0.1493  1.92 it/s
+t  20.86m  it   2400  upd   4800  lr 8.74e-05  loss 0.1470  1.92 it/s
+t  21.28m  it   2450  upd   4900  lr 8.25e-05  loss 0.1428  1.92 it/s
+t  21.71m  it   2500  upd   5000  lr 7.79e-05  loss 0.1488  1.92 it/s
+t  22.13m  it   2550  upd   5100  lr 7.34e-05  loss 0.1447  1.92 it/s
+t  22.56m  it   2600  upd   5200  lr 6.91e-05  loss 0.1399  1.92 it/s
+t  22.98m  it   2650  upd   5300  lr 6.49e-05  loss 0.1552  1.92 it/s
+t  23.41m  it   2700  upd   5400  lr 6.10e-05  loss 0.1576  1.92 it/s
+t  23.83m  it   2750  upd   5500  lr 5.73e-05  loss 0.1559  1.92 it/s
+  [curve] Beginner 9x9/10          win   336/400   =  84.0%  (95% CI 80.1-87.3)  progress  90.4%  [4s]
+  [curve] Intermediate 16x16/40    win   111/300   =  37.0%  (95% CI 31.7-42.6)  progress  65.7%  [13s]
+  [curve] Expert 30x16/99          win     0/200   =   0.0%  (95% CI  0.0- 1.9)  progress  24.5%  [17s]
+t  24.25m  it   2800  upd   5600  lr 5.38e-05  loss 0.1508  1.92 it/s
+t  24.68m  it   2850  upd   5700  lr 5.05e-05  loss 0.1536  1.92 it/s
+t  25.10m  it   2900  upd   5800  lr 4.74e-05  loss 0.1625  1.93 it/s
+t  25.52m  it   2950  upd   5900  lr 4.46e-05  loss 0.1605  1.93 it/s
+t  25.95m  it   3000  upd   6000  lr 4.20e-05  loss 0.1472  1.93 it/s
+t  26.38m  it   3050  upd   6100  lr 3.96e-05  loss 0.1447  1.93 it/s
+t  26.80m  it   3100  upd   6200  lr 3.75e-05  loss 0.1505  1.93 it/s
+t  27.23m  it   3150  upd   6300  lr 3.57e-05  loss 0.1581  1.93 it/s
+t  27.65m  it   3200  upd   6400  lr 3.41e-05  loss 0.1679  1.93 it/s
+t  28.08m  it   3250  upd   6500  lr 3.27e-05  loss 0.1612  1.93 it/s
+t  28.50m  it   3300  upd   6600  lr 3.17e-05  loss 0.1516  1.93 it/s
+t  28.93m  it   3350  upd   6700  lr 3.09e-05  loss 0.1498  1.93 it/s
+t  29.35m  it   3400  upd   6800  lr 3.03e-05  loss 0.1529  1.93 it/s
+t  29.77m  it   3450  upd   6900  lr 3.00e-05  loss 0.1600  1.93 it/s
+training done: 3477 iterations, 6954 updates in 30.0 min
+  [pick] ema weights: 16x16/40 win 58.2%  30x16/99 win 6.0%
+  [pick] raw weights: 16x16/40 win 50.0%  30x16/99 win 1.7%
+  [pick] using ema weights for the final evaluation
+saved ./hrm.pt
+Beginner 8x8/10          win  2206/3000  =  73.5%  (95% CI 71.9-75.1)  progress  83.4%  [25s]
+Beginner 9x9/10          win  2630/3000  =  87.7%  (95% CI 86.4-88.8)  progress  91.5%  [27s]
+Intermediate 16x16/40    win  1189/2000  =  59.5%  (95% CI 57.3-61.6)  progress  78.8%  [116s]
+Intermediate 15x13/40    win   397/2000  =  19.9%  (95% CI 18.2-21.7)  progress  53.9%  [95s]
+Expert 30x16/99          win    65/1500  =   4.3%  (95% CI  3.4- 5.5)  progress  37.5%  [196s]
+Dense 16x16/50           win   215/1000  =  21.5%  (95% CI 19.1-24.2)  progress  55.0%  [64s]
+Expert-lite 30x16/80     win   285/832   =  34.3%  (95% CI 31.1-37.5)  progress  68.3%  [116s]
+Large 24x24/90           win   306/694   =  44.1%  (95% CI 40.4-47.8)  progress  74.4%  [110s]
+done

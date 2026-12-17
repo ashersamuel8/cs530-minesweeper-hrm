@@ -1,0 +1,53 @@
+{
+  "settings": {
+    "cfg": {
+      "arch": "hrm",
+      "cin": 12,
+      "d": 16,
+      "blocks": 1,
+      "N": 2,
+      "T": 2,
+      "n": null
+    },
+    "updates": 8,
+    "batch_size": 2,
+    "segments": 2,
+    "lr": 0.0003,
+    "ema": 0.999,
+    "seed": 0,
+    "p_agent": 0.0,
+    "max_moves": 64,
+    "threshold": 0.002,
+    "validate_every": 4,
+    "validation_games": 12,
+    "save_every": 4,
+    "threads": 1,
+    "release_hash": "e7a29b131e5ce7c411e07e628a0c839ba27113b423de29922da36a19fb90aca1",
+    "format": "masked-hrm-trm-v1"
+  },
+  "device": "cpu",
+  "torch": "2.15.0",
+  "gpu": null,
+  "parameters": 11889,
+  "validation_ids": [
+    "validation_validation_0009_005",
+    "validation_validation_0067_014",
+    "validation_validation_0018_002",
+    "validation_validation_0075_019",
+    "validation_validation_0087_012",
+    "validation_validation_0090_006",
+    "validation_validation_0043_007",
+    "validation_validation_0048_014",
+    "validation_validation_0112_018",
+    "validation_validation_0035_013",
+    "validation_validation_0094_008",
+    "validation_validation_0101_004"
+  ],
+  "sources": {
+    "train_masked.py": "6bf96bd012b69e9dd05776dcd15f10626a9b8b8a4f8d745c3a4c43349c75c1b6",
+    "minesweeper_rm.py": "ddbe38819cd955258cffa95c3a868ee62cb3619090b4605e9551a0c56de16b2c",
+    "masked_minesweeper.py": "bb245acb66c65bbb4c5e9576f18c165c9a2f55fa6c04aa9a7492aa4419974543",
+    "protocol.py": "554c81c010cfa32279dda71a147dbf6affb34e2bdc1a284c21c4dc46519902cf",
+    "generator.py": "9a5c7911820e6af72f521681c703585ff923ac189a9c3e4976e7cc5d11cffc54"
+  }
+}
