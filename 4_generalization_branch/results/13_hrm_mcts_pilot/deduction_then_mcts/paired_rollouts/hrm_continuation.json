@@ -1,0 +1,186 @@
+{
+  "checkpoint_hash": "fdf1042fbf146240c30a0617e1d64759224516a9808fe74b794d2b689a7db3d9",
+  "device": "cuda",
+  "states": [
+    {
+      "id": "large_easy_rectangle_015_017",
+      "draws": 2,
+      "compatible_layouts": "2",
+      "exhaustive": true,
+      "baseline_only": 1,
+      "mcts_only": 1,
+      "both_win": 0,
+      "neither_win": 0
+    },
+    {
+      "id": "large_medium_rectangle_001_017",
+      "draws": 32,
+      "compatible_layouts": "1854369880468297283913495758017456737686430127689024735237946834100070415351329114270584590146369684355514564847257976271505679530171689010199625184132336804928594691573534510401632317996195149137949126325390321175498044726578017772937728848693687633740039033470",
+      "exhaustive": false,
+      "baseline_only": 2,
+      "mcts_only": 1,
+      "both_win": 4,
+      "neither_win": 25
+    },
+    {
+      "id": "medium_easy_structured_005_012",
+      "draws": 32,
+      "compatible_layouts": "129555759478504466331319275180",
+      "exhaustive": false,
+      "baseline_only": 2,
+      "mcts_only": 4,
+      "both_win": 25,
+      "neither_win": 1
+    },
+    {
+      "id": "small_medium_carving_004_006",
+      "draws": 7,
+      "compatible_layouts": "7",
+      "exhaustive": true,
+      "baseline_only": 1,
+      "mcts_only": 0,
+      "both_win": 3,
+      "neither_win": 3
+    },
+    {
+      "id": "large_medium_structured_008_000",
+      "draws": 32,
+      "compatible_layouts": "98267530755162227291743655697620501281793830322073224003780291427812588094000023473495747866314184161451598603593225626908417916189625766828207914538938719149489322375694340996469138156602033324390457467327937910827127660107124752344728200100690259080",
+      "exhaustive": false,
+      "baseline_only": 5,
+      "mcts_only": 3,
+      "both_win": 11,
+      "neither_win": 13
+    },
+    {
+      "id": "small_extreme_rectangle_000_022",
+      "draws": 32,
+      "compatible_layouts": "71820",
+      "exhaustive": false,
+      "baseline_only": 5,
+      "mcts_only": 5,
+      "both_win": 8,
+      "neither_win": 14
+    },
+    {
+      "id": "large_extreme_structured_011_021",
+      "draws": 32,
+      "compatible_layouts": "4329291722644285297757690895079940732999131364161198822816912893044164135547757008934827713710096033745252174049775294295660934177166145462153777188967570533309511210371745362626378464302411712673362184251562801707173948048000",
+      "exhaustive": false,
+      "baseline_only": 0,
+      "mcts_only": 0,
+      "both_win": 0,
+      "neither_win": 32
+    },
+    {
+      "id": "small_hard_structured_002_018",
+      "draws": 32,
+      "compatible_layouts": "55930680",
+      "exhaustive": false,
+      "baseline_only": 4,
+      "mcts_only": 3,
+      "both_win": 7,
+      "neither_win": 18
+    },
+    {
+      "id": "medium_hard_rectangle_004_008",
+      "draws": 32,
+      "compatible_layouts": "49600427319388936907958240489124191271135431966058826541244056875066457375864611034293467823285493656937544175647851687377244030012380669329022260396671118136836422267384",
+      "exhaustive": false,
+      "baseline_only": 0,
+      "mcts_only": 2,
+      "both_win": 0,
+      "neither_win": 30
+    },
+    {
+      "id": "medium_medium_rectangle_019_008",
+      "draws": 32,
+      "compatible_layouts": "4340794555321377126142826014324032080480552580959942901993283527825012000",
+      "exhaustive": false,
+      "baseline_only": 1,
+      "mcts_only": 3,
+      "both_win": 8,
+      "neither_win": 20
+    },
+    {
+      "id": "large_extreme_growth_018_021",
+      "draws": 32,
+      "compatible_layouts": "5813447615863044603872738762333289666469853678442138446300749551528781760763987517634336077787195566084209063717999757333693644720287794107086898124390151164671545434367593054813973458877702205449678262064279523131487885775227147940",
+      "exhaustive": false,
+      "baseline_only": 0,
+      "mcts_only": 0,
+      "both_win": 0,
+      "neither_win": 32
+    },
+    {
+      "id": "medium_extreme_structured_011_021",
+      "draws": 32,
+      "compatible_layouts": "61908310181753282230145733164060231349329511005864581151131438886465409259617504000",
+      "exhaustive": false,
+      "baseline_only": 0,
+      "mcts_only": 0,
+      "both_win": 0,
+      "neither_win": 32
+    },
+    {
+      "id": "medium_medium_growth_002_007",
+      "draws": 32,
+      "compatible_layouts": "1557377592397617928037857688230176942346277693182118175917149285906563168",
+      "exhaustive": false,
+      "baseline_only": 1,
+      "mcts_only": 1,
+      "both_win": 7,
+      "neither_win": 23
+    },
+    {
+      "id": "large_medium_rectangle_012_007",
+      "draws": 32,
+      "compatible_layouts": "6069292157178473566638686879953875013622004982341174175932728715351854784173032880803197799016895560381238272729667419860633092846301314764806173626073769373409506434989793345993095941644071877387301013139601495521015480091712646142447151618962350653000",
+      "exhaustive": false,
+      "baseline_only": 0,
+      "mcts_only": 0,
+      "both_win": 3,
+      "neither_win": 29
+    },
+    {
+      "id": "large_extreme_carving_015_017",
+      "draws": 32,
+      "compatible_layouts": "635054196684624730579749790637678376606118328892899847999484109828873699119550652961727177080627850362544458378361000980327180593180379553297971342531520988088905580519225514780821249469843427447586343902333448646846982815328753325052985423501124256564395164654359111755400409538304",
+      "exhaustive": false,
+      "baseline_only": 0,
+      "mcts_only": 0,
+      "both_win": 0,
+      "neither_win": 32
+    },
+    {
+      "id": "medium_hard_growth_010_023",
+      "draws": 32,
+      "compatible_layouts": "160525520016697018992748323472688540756846031940471918714117976604566000433191923804323959486650860261120",
+      "exhaustive": false,
+      "baseline_only": 0,
+      "mcts_only": 0,
+      "both_win": 0,
+      "neither_win": 32
+    },
+    {
+      "id": "large_extreme_growth_007_011",
+      "draws": 32,
+      "compatible_layouts": "397619460254197618259574777262866775996345309624448551478359704021143972815027509774928901885062516080562812342873990057789637373312998781912085241899699600390161857142183111983980585313331482405562808184354513040116173997964266458346169757499916034501478080",
+      "exhaustive": false,
+      "baseline_only": 0,
+      "mcts_only": 0,
+      "both_win": 0,
+      "neither_win": 32
+    },
+    {
+      "id": "large_extreme_rectangle_013_007",
+      "draws": 32,
+      "compatible_layouts": "10666828323379348842097460439234089675400932078106886809412457983146715403037247575829202428953006553442615231675520201296063457727930578082044204343289616804963464281110331580036762098962068598458292519144962066372275739571494020779363257086901731570438810033061343481000932480",
+      "exhaustive": false,
+      "baseline_only": 0,
+      "mcts_only": 0,
+      "both_win": 0,
+      "neither_win": 32
+    }
+  ]
+}

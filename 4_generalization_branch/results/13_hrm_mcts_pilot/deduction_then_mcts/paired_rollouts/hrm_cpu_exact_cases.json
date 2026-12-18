@@ -1,0 +1,26 @@
+{
+  "checkpoint_hash": "fdf1042fbf146240c30a0617e1d64759224516a9808fe74b794d2b689a7db3d9",
+  "device": "cpu",
+  "states": [
+    {
+      "id": "large_easy_rectangle_015_017",
+      "draws": 2,
+      "compatible_layouts": "2",
+      "exhaustive": true,
+      "baseline_only": 1,
+      "mcts_only": 1,
+      "both_win": 0,
+      "neither_win": 0
+    },
+    {
+      "id": "small_medium_carving_004_006",
+      "draws": 7,
+      "compatible_layouts": "7",
+      "exhaustive": true,
+      "baseline_only": 1,
+      "mcts_only": 0,
+      "both_win": 3,
+      "neither_win": 3
+    }
+  ]
+}

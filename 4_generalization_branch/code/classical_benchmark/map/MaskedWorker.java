@@ -3,6 +3,7 @@ package map;
 import java.io.*;
 import java.util.*;
 import csp.CSPStrategy;
+import csp.GuessLookahead;
 
 /** Replays explicit masked boards. Solver receives only the Map interface.
  * Protocol: width TAB height TAB opening TAB seed TAB maskbits TAB minebits.
@@ -92,6 +93,9 @@ public final class MaskedWorker {
 
     public static void main(String[] args) throws Exception {
         boolean inspect = args.length > 0 && args[0].equals("inspect");
+        boolean frontier = args.length > 0 && args[0].equals("frontier");
+        boolean experimental = frontier || args.length > 0 && args[0].equals("lookahead");
+        boolean auditing = args.length > 0 && args[0].equals("audit");
         PrintStream output = System.out;
         System.setOut(new PrintStream(OutputStream.nullOutputStream()));
         BufferedReader input = new BufferedReader(new InputStreamReader(System.in));
@@ -120,10 +124,23 @@ public final class MaskedWorker {
                     output.println(clues + "\t" + revealed + "\t" +
                         (board.won() ? "win" : board.lost ? "mine_loss" : "active"));
                 } else {
-                    new CSPStrategy().play(board, opening % w, opening / w);
+                    GuessLookahead lookahead = experimental
+                        ? new GuessLookahead(Long.parseLong(a[3]), frontier) : null;
+                    CSPStrategy.GuessAudit audit = auditing ? new CSPStrategy.GuessAudit() : null;
+                    CSPStrategy solver = auditing ? new CSPStrategy(null, audit)
+                        : experimental ? new CSPStrategy(lookahead) : new CSPStrategy();
+                    solver.play(board, opening % w, opening / w);
                     String status = board.won() ? "win" : board.lost ? "mine_loss" : "error";
-                    output.printf(Locale.ROOT,"%s\t%.9f\t%d\t%d\t%d%n", status,
+                    output.printf(Locale.ROOT,"%s\t%.9f\t%d\t%d\t%d", status,
                         (System.nanoTime()-start)/1e9,board.probes,board.invalidActions,board.remainingSafe);
+                    if (experimental)
+                        output.printf(Locale.ROOT,"\t%d\t%d\t%d\t%d", lookahead.nanos,
+                            lookahead.guesses,lookahead.scored,lookahead.changed);
+                    if (auditing)
+                        output.printf(Locale.ROOT,"\t%s\t%d\t%d\t%d\t%b\t%b", audit.lossKind,
+                            audit.constrainedGuesses, audit.withAlternative, audit.withTie,
+                            audit.fatalAlternative, audit.fatalTie);
+                    output.println();
                 }
             } catch (Throwable e) {
                 String message = e.getClass().getSimpleName() + ": " + e.getMessage();

@@ -1,0 +1,30 @@
+{
+  "games": 96,
+  "wins": 29,
+  "search": {
+    "guesses": 618,
+    "simulations": 0,
+    "changed": 121,
+    "seconds": 1.3665255075320601,
+    "budget": 0,
+    "policy": "deduction"
+  },
+  "seconds_per_game": 0.19919559876143467,
+  "paired": {
+    "0": {
+      "comparison_wins": 26,
+      "deduction_only_wins": 4,
+      "comparison_only_wins": 1
+    },
+    "12": {
+      "comparison_wins": 28,
+      "deduction_only_wins": 3,
+      "comparison_only_wins": 2
+    },
+    "40": {
+      "comparison_wins": 27,
+      "deduction_only_wins": 5,
+      "comparison_only_wins": 3
+    }
+  }
+}

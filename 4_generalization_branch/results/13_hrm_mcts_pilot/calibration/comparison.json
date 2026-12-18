@@ -1,0 +1,118 @@
+{
+  "games": 480,
+  "masks": 392,
+  "threshold": 0.002,
+  "standalone_outcome_disagreements": 0,
+  "below_threshold": {
+    "clicks": 26187,
+    "mines": 85,
+    "predicted_mines": 12.766185117217901,
+    "observed_rate": 0.0032458853629663575,
+    "mean_prediction": 0.0004875008636811357,
+    "mask_bootstrap_ci95": [
+      0.002533783783783784,
+      0.004038469544943586
+    ]
+  },
+  "bins": [
+    {
+      "lower": 0.0,
+      "upper": 0.0001,
+      "clicks": 7423,
+      "mines": 1,
+      "predicted_mines": 0.3154472007536242,
+      "observed_rate": 0.0001347164219318335,
+      "mean_prediction": 4.2495918193941024e-05
+    },
+    {
+      "lower": 0.0001,
+      "upper": 0.0005,
+      "clicks": 9514,
+      "mines": 22,
+      "predicted_mines": 2.439035441617307,
+      "observed_rate": 0.002312381753205802,
+      "mean_prediction": 0.00025636277502809617
+    },
+    {
+      "lower": 0.0005,
+      "upper": 0.001,
+      "clicks": 4658,
+      "mines": 19,
+      "predicted_mines": 3.3724560823175125,
+      "observed_rate": 0.0040790038643194505,
+      "mean_prediction": 0.0007240137574747773
+    },
+    {
+      "lower": 0.001,
+      "upper": 0.002,
+      "clicks": 4592,
+      "mines": 43,
+      "predicted_mines": 6.639246392529458,
+      "observed_rate": 0.009364111498257839,
+      "mean_prediction": 0.001445828918233767
+    },
+    {
+      "lower": 0.002,
+      "upper": 0.005,
+      "clicks": 647,
+      "mines": 11,
+      "predicted_mines": 2.016812483780086,
+      "observed_rate": 0.017001545595054096,
+      "mean_prediction": 0.003117175399969221
+    },
+    {
+      "lower": 0.005,
+      "upper": 0.01,
+      "clicks": 402,
+      "mines": 9,
+      "predicted_mines": 2.870394088793546,
+      "observed_rate": 0.022388059701492536,
+      "mean_prediction": 0.00714028380296902
+    },
+    {
+      "lower": 0.01,
+      "upper": 0.05,
+      "clicks": 524,
+      "mines": 33,
+      "predicted_mines": 12.958703256212175,
+      "observed_rate": 0.06297709923664122,
+      "mean_prediction": 0.024730349725595752
+    },
+    {
+      "lower": 0.05,
+      "upper": 0.1,
+      "clicks": 272,
+      "mines": 27,
+      "predicted_mines": 21.056132715195417,
+      "observed_rate": 0.09926470588235294,
+      "mean_prediction": 0.07741225262939491
+    },
+    {
+      "lower": 0.1,
+      "upper": 0.25,
+      "clicks": 782,
+      "mines": 172,
+      "predicted_mines": 127.3927679285407,
+      "observed_rate": 0.21994884910485935,
+      "mean_prediction": 0.1629063528497963
+    },
+    {
+      "lower": 0.25,
+      "upper": 0.5,
+      "clicks": 49,
+      "mines": 17,
+      "predicted_mines": 15.296975493431091,
+      "observed_rate": 0.3469387755102041,
+      "mean_prediction": 0.3121831733353284
+    },
+    {
+      "lower": 0.5,
+      "upper": 1.0,
+      "clicks": 3,
+      "mines": 1,
+      "predicted_mines": 2.4939078092575073,
+      "observed_rate": 0.3333333333333333,
+      "mean_prediction": 0.8313026030858358
+    }
+  ]
+}

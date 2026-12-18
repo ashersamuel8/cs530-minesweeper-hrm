@@ -1,0 +1,27 @@
+{
+  "games": 96,
+  "matching_replays": 94,
+  "decisions": {
+    "guess": 557,
+    "confident_single": 145,
+    "confident_batch": 493
+  },
+  "fatal_decisions": {
+    "confident_batch": 14,
+    "guess": 56
+  },
+  "recovered_by": {
+    "budget-12": {
+      "confident_batch": 1,
+      "guess": 2
+    },
+    "budget-40": {
+      "guess": 2,
+      "confident_batch": 2
+    },
+    "deduction": {
+      "confident_batch": 1,
+      "guess": 3
+    }
+  }
+}

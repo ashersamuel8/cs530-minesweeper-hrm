@@ -1,0 +1,54 @@
+{
+  "games": 240,
+  "gains": 2,
+  "losses": 4,
+  "delta_ci95": [
+    -0.029411764705882353,
+    0.012345679012345678
+  ],
+  "deduction": {
+    "wins": 72,
+    "seconds_per_game": 0.21645963004945468,
+    "decisions": {
+      "guess": 1722,
+      "confident_single": 520,
+      "confident_batch": 1528
+    },
+    "fatal_decisions": {
+      "guess": 109,
+      "confident_batch": 52,
+      "confident_single": 7
+    },
+    "guesses": 1722,
+    "simulations": 0,
+    "changed": 428,
+    "seconds": 4.6601180587895215,
+    "budget": 0,
+    "policy": "deduction"
+  },
+  "combined": {
+    "wins": 70,
+    "seconds_per_game": 0.2389011121102764,
+    "decisions": {
+      "guess": 1704,
+      "confident_single": 530,
+      "confident_batch": 1550
+    },
+    "fatal_decisions": {
+      "guess": 112,
+      "confident_batch": 53,
+      "confident_single": 5
+    },
+    "deduced": 1086,
+    "guesses": 1704,
+    "simulations": 7416,
+    "changed": 865,
+    "seconds": 11.323860747274011,
+    "search_calls": 618,
+    "search_changes": 462,
+    "budget": 12,
+    "policy": "deduction_then_mcts"
+  },
+  "archived_hrm": 70,
+  "archived_csp": 97
+}
