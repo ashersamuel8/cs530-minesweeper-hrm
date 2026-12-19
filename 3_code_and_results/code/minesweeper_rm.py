@@ -279,6 +279,9 @@ def train(a):
         prev = dict(updates=0, minutes=0.0, init=None, rate=None)
     if stt is None and a.full_grad and cfg['arch'] == 'hrm':  # a training choice: also allowed when warm-starting
         cfg = dict(cfg, full_grad=True)
+    elif a.full_grad:
+        log('note: --full_grad ignored: ' + ('resuming keeps the saved settings' if stt is not None else
+                                            'TRM already backpropagates through its whole last recursion'))
     cl = torch.channels_last if amp else torch.contiguous_format
     model = build(cfg)
     if stt is not None:
