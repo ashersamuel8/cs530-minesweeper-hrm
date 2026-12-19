@@ -3,24 +3,33 @@
 One shared network; latent z is refined n times from (x, y, z), then the answer state y from (y, z); T recursions,
 the first T-1 without gradients, full backprop through the last one. Training, evaluation and the CLI are in
 minesweeper_rm.py (--arch trm).
+
+Multi-scale TRM (strategy 4, --z_scale K): the reasoning state z lives on a grid K times coarser than the board, so
+each latent update spreads information K times further; the answer state y stays at full resolution, so the head
+still gives one answer per cell. The same shared network runs at both scales. z_scale = 1 is the original TRM.
 """
 import torch
 
-from models_common import Core, Reasoner
+from models_common import Core, Reasoner, down, up
 
 
 class TRM(Core):
     """state = (y, z). One shared net; recursion = n latent updates z <- f(z + y + x), then y <- f(y + z)."""
 
-    def __init__(s, cin=12, d=736, blocks=2, T=2, n=3):
+    def __init__(s, cin=12, d=736, blocks=2, T=2, n=3, z_scale=1):
         super().__init__(cin, d)
-        s.T, s.n = T, n
+        s.T, s.n, s.zs = T, n, z_scale
         s.net = Reasoner(d, blocks)
 
+    def init_state(s, B, H, W):                               # y at full resolution, z on the coarse grid
+        return [super().init_state(B, H, W)[0], super().init_state(B, -(-H // s.zs), -(-W // s.zs))[1]]
+
     def recursion(s, y, z, xe):
+        H, W = y.shape[-2:]
+        ctx = down(y + xe, s.zs)                              # y is fixed during the latent updates
         for _ in range(s.n):
-            z = s.net(z, y + xe)
-        return s.net(y, z), z
+            z = s.net(z, ctx)
+        return s.net(y, up(z, s.zs, H, W)), z
 
     def segment(s, state, x):
         y, z = state

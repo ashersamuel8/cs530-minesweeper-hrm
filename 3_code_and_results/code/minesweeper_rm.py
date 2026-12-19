@@ -17,6 +17,9 @@ deep supervision (S segments per move, one optimizer step each); latent state ca
 "carry Z"); EMA weights (kept only if they beat the live weights after training); 2-layer per-cell head trained with gamma=0 hindsight targets, i.e. P(mine) for every cell.
 Policy: reveal every cell with P(mine) < thr; if there is none, reveal the single safest cell.
 
+Multi-scale TRM (strategy 4): --arch trm --z_scale 2 keeps TRM's reasoning state z on a 2x coarser grid while the
+answer state y stays at full resolution (see trm.py). Architecture change, so it trains from scratch.
+
 Files: this script (environment, HRM, training, evaluation, CLI), models_common.py (shared blocks) and trm.py (TRM).
 Keep the three files in the same folder.
 """
@@ -99,14 +102,14 @@ class HRM(Core):
         return [zH, zL], s.head(zH).squeeze(1)
 
 
-DEFAULTS = {'hrm': dict(d=384, blocks=4, N=2, T=2, n=None),   # ~22.5M params
-            'trm': dict(d=736, blocks=2, N=None, T=2, n=3)}  # ~20.6M params
+DEFAULTS = {'hrm': dict(d=384, blocks=4, N=2, T=2, n=None, z_scale=None),   # ~22.5M params
+            'trm': dict(d=736, blocks=2, N=None, T=2, n=3, z_scale=1)}  # ~20.6M params
 
 
 def build(cfg):
     if cfg['arch'] == 'hrm':
         return HRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['N'], cfg['T'])
-    return TRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['T'], cfg['n'])
+    return TRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['T'], cfg['n'], cfg.get('z_scale') or 1)
 
 
 def autocast(amp):
@@ -458,6 +461,8 @@ def main():
     t.add_argument('--N', type=int, help='HRM high-level cycles per segment (default 2)')
     t.add_argument('--T', type=int, help='HRM low-level steps per cycle / TRM recursions per segment (default 2)')
     t.add_argument('--n', type=int, help='TRM latent updates per recursion (default 3; paper uses T=3, n=6)')
+    t.add_argument('--z_scale', type=int, help='TRM: keep the reasoning state z on a grid this many times coarser '
+                                                 '(multi-scale TRM; default 1 = original). Train from scratch')
     t.add_argument('--segments', type=int, default=2, help='deep-supervision segments per move')
     t.add_argument('--lr', type=float, default=3e-4)
     t.add_argument('--warmup', type=int, default=200)
