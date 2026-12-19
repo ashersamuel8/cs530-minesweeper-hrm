@@ -87,11 +87,17 @@ class HRM(Core):
     h_scale > 1 makes the hierarchy spatial as well as temporal (multi-scale HRM, after Value Iteration Networks and
     Cognitive Mapping): zH lives on a grid h_scale times coarser, so each H-step spreads information h_scale times
     further across the board; L works at full resolution on the upsampled zH. The head then reads zL + up(zH), since a
-    coarse zH alone can't give per-cell answers. h_scale = 1 is the original HRM, unchanged."""
+    coarse zH alone can't give per-cell answers. h_scale = 1 is the original HRM, unchanged.
 
-    def __init__(s, cin=12, d=384, blocks=4, N=2, T=2, h_scale=1):
+    head_reads_l (default: on exactly when h_scale > 1) selects that zL + up(zH) head. head_reads_l=1 at h_scale=1 is
+    the control for a multi-scale run: same head, only the scale of H differs."""
+
+    def __init__(s, cin=12, d=384, blocks=4, N=2, T=2, h_scale=1, head_reads_l=None):
         super().__init__(cin, d)
         s.N, s.T, s.hs = N, T, h_scale
+        s.head_reads_l = h_scale > 1 if head_reads_l is None else bool(head_reads_l)
+        if h_scale > 1 and not s.head_reads_l:
+            raise ValueError('h_scale > 1 needs head_reads_l: a coarse zH alone has no per-cell output')
         s.H, s.L = Reasoner(d, blocks), Reasoner(d, blocks)
 
     def init_state(s, B, H, W):
@@ -115,17 +121,18 @@ class HRM(Core):
                     zH = s.H(zH, s.down(zL))
         zL = s.L(zL, s.up(zH, H, W) + xe)
         zH = s.H(zH, s.down(zL))
-        out = zH if s.hs == 1 else zL + s.up(zH, H, W)
+        out = zL + s.up(zH, H, W) if s.head_reads_l else zH
         return [zH, zL], s.head(out).squeeze(1)
 
 
-DEFAULTS = {'hrm': dict(d=384, blocks=4, N=2, T=2, n=None, h_scale=1),   # ~22.5M params
-            'trm': dict(d=736, blocks=2, N=None, T=2, n=3, h_scale=None)}  # ~20.6M params
+DEFAULTS = {'hrm': dict(d=384, blocks=4, N=2, T=2, n=None, h_scale=1, head_reads_l=None),   # ~22.5M params
+            'trm': dict(d=736, blocks=2, N=None, T=2, n=3, h_scale=None, head_reads_l=None)}  # ~20.6M params
 
 
 def build(cfg):
     if cfg['arch'] == 'hrm':
-        return HRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['N'], cfg['T'], cfg.get('h_scale') or 1)
+        return HRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['N'], cfg['T'], cfg.get('h_scale') or 1,
+                   cfg.get('head_reads_l'))
     return TRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['T'], cfg['n'])
 
 
@@ -281,6 +288,10 @@ def train(a):
         cfg, prev = stt['cfg'], stt['prev']
     elif ck0 is not None:
         cfg = ck0['cfg']
+        if cfg['arch'] == 'hrm' and a.h_scale is not None and a.h_scale != (cfg.get('h_scale') or 1):
+            raise SystemExit(f"--h_scale {a.h_scale} changes the architecture of {a.init}; train it from scratch")
+        if cfg['arch'] == 'hrm' and a.head_reads_l is not None:   # adds no weights, so it can change when warm-starting
+            cfg = dict(cfg, head_reads_l=a.head_reads_l)
         prev = dict(updates=ck0['meta']['updates'], minutes=ck0['meta']['train_minutes'], init=a.init,
                     rate=ck0['meta']['updates'] / max(ck0['meta']['train_minutes'], 1e-9))   # updates/min, first phase
     else:
@@ -484,6 +495,9 @@ def main():
     t.add_argument('--lr', type=float, default=3e-4)
     t.add_argument('--warmup', type=int, default=200)
     t.add_argument('--ema', type=float, default=0.999)
+    t.add_argument('--head_reads_l', type=int, choices=[0, 1],
+                   help='HRM: head reads zL + up(zH) instead of zH (default: 1 when --h_scale > 1, else 0); use '
+                        '--h_scale 1 --head_reads_l 1 as the control for a multi-scale run')
     t.add_argument('--batch_scale', type=float, default=1.0, help='multiply the boards per batch (lower if OOM)')
     t.add_argument('--p_agent', type=float, default=0.0,
                    help='fraction of training games driven by the agent itself (on-policy); 0 = oracle only, which '
