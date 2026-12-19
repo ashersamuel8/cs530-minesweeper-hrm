@@ -17,6 +17,13 @@ deep supervision (S segments per move, one optimizer step each); latent state ca
 "carry Z"); EMA weights (kept only if they beat the live weights after training); 2-layer per-cell head trained with gamma=0 hindsight targets, i.e. P(mine) for every cell.
 Policy: reveal every cell with P(mine) < thr; if there is none, reveal the single safest cell.
 
+Decision-time latent optimization (strategy 6; "reasoning as optimization", after CompressARC / energy-based models /
+MPC in latent space): the game rules define an energy on the predicted mine probabilities (clue sums around revealed
+cells, total mine count; no solver). eval --opt_steps K runs K gradient steps on an additive offset to the answer
+state (state[0]) per move to lower that energy before the policy acts (--opt_lr, --opt_beta = step size and offset
+penalty); the offset is never carried to the next move. train --consistency_weight w adds w * energy to the per-segment
+BCE loss so the network itself learns to respect the rules. Both are off by default.
+
 Files: this script (environment, HRM, training, evaluation, CLI), models_common.py (shared blocks) and trm.py (TRM).
 Keep the three files in the same folder.
 """
@@ -76,6 +83,93 @@ def policy_clicks(pm, rev, thr):
     return click & ~rev
 
 
+# ============================================================================ rule energy and latent refinement
+def _nbr_kernel(dev):
+    """3x3 ones kernel with centre 0: conv with it = sum over the 8 neighbours."""
+    k = torch.ones(1, 1, 3, 3, device=dev)
+    k[0, 0, 1, 1] = 0
+    return k
+
+
+def rule_energy(p, rev, counts, M, w_clue=1.0, w_global=1.0):
+    """How badly mine probabilities p (B,H,W) violate the game rules (only clue numbers and the mine count).
+
+    Only covered cells count: q = p * ~rev (while a game is alive every mine is covered, and revealed neighbours are
+    never mines, so the expected number of mines around a revealed cell is the sum of q over its 8 neighbours).
+      clue   = mean over revealed cells with >= 1 covered neighbour of (sum_nbrs q - clue)^2
+      global = (sum q - M)^2 / (number of covered cells). If each covered cell were an independent Bernoulli(q),
+               Var(sum) <= n_covered / 4, so this is (up to a constant) a squared z-score: O(1) on every board size,
+               instead of growing with the board like the raw squared error would.
+    Both are per board, so magnitudes are comparable across sizes. Returns (energy, clue, global), each (B,).
+    Zero when q is the true mine indicator on covered cells.
+    """
+    p = p.float()
+    cov = (~rev).float().unsqueeze(1)
+    q = p.unsqueeze(1) * cov
+    k = _nbr_kernel(p.device)
+    nsum = F.conv2d(q, k, padding=1).squeeze(1)
+    cmask = (rev & (F.conv2d(cov, k, padding=1).squeeze(1) > 0)).float()
+    clue = (((nsum - counts.float()) ** 2) * cmask).sum((1, 2)) / cmask.sum((1, 2)).clamp(min=1)
+    glob = (q.sum((1, 2, 3)) - M) ** 2 / cov.sum((1, 2, 3)).clamp(min=1)
+    return w_clue * clue + w_global * glob, clue, glob
+
+
+def refine(model, state0, rev, counts, M, steps, lr=0.01, beta=0.1, w_clue=1.0, w_global=1.0):
+    """Decision-time optimization in latent space: find an additive offset delta on the answer state state0[0] that
+    lowers rule_energy(sigmoid(head(state0[0] + delta))) + beta * mean(delta^2), and return the refined logits (B,H,W).
+
+    Works for every backbone whose logits are head(state[0]) (HRM zH, TRM y, propagation net). Only delta gets
+    gradients (torch.autograd.grad w.r.t. delta): model weights never change and no .grad is accumulated on them.
+    Runs in float32 with autocast off, also inside play()'s @torch.no_grad() fp16 evaluation.
+    The refined offset is NOT returned as state: the latent state carried to the next move stays the network's own,
+    so the optimizer cannot drift the recurrent dynamics off the distribution the network was trained on.
+
+    Optimizer: Adam (hand-rolled, bias-corrected, on delta only), with per-board backtracking. Adam's per-coordinate
+    normalised step makes lr a step size in latent units, independent of the head's gradient scale: on the same
+    positions plain SGD needed a ~30x different lr for the HRM and TRM checkpoints. But that same normalisation moves
+    even cells with tiny gradients by ~lr, which overshoots when the energy is already near 0 (seen with HRM). So a
+    step that raises a board's objective is rejected (delta goes back to that board's best point) and that board's
+    lr is halved; the logits returned are each board's best iterate, so the objective never ends above its start.
+    """
+    if steps <= 0:
+        return model.head(state0[0]).squeeze(1).float()
+    dev = state0[0].device
+    with torch.enable_grad(), torch.autocast(dev.type, enabled=False):
+        z = state0[0].detach().float()
+        B = z.shape[0]
+        delta = torch.zeros_like(z, requires_grad=True)
+        m, v = torch.zeros_like(z), torch.zeros_like(z)
+        lrb = torch.full((B, 1, 1, 1), float(lr), device=dev)            # per-board step size
+        b1, b2, eps = 0.9, 0.999, 1e-8
+        best_obj = best_logits = best_delta = best_g = None
+        for t in range(steps + 1):
+            logits = model.head(z + delta).squeeze(1)
+            obj = (rule_energy(torch.sigmoid(logits), rev, counts, M, w_clue, w_global)[0]
+                   + beta * (delta ** 2).mean((1, 2, 3)))                 # (B,): boards are independent
+            g, = torch.autograd.grad(obj.sum(), delta) if t < steps else (None,)
+            with torch.no_grad():
+                obj, logits = obj.detach(), logits.detach()
+                if best_obj is None:
+                    best_obj, best_logits, best_delta, best_g = obj, logits, delta.detach().clone(), g
+                else:
+                    ok = obj < best_obj
+                    k = ok.view(B, 1, 1, 1)
+                    best_obj = torch.where(ok, obj, best_obj)
+                    best_logits = torch.where(k.view(B, 1, 1), logits, best_logits)
+                    best_delta = torch.where(k, delta, best_delta)
+                    lrb = torch.where(k, lrb, lrb * 0.5)                   # rejected step: back off
+                    if g is not None:
+                        best_g = torch.where(k, g, best_g)
+                if t == steps:
+                    break
+                g = best_g                                                # step from each board's best point
+                m.mul_(b1).add_(g, alpha=1 - b1)
+                v.mul_(b2).addcmul_(g, g, value=1 - b2)
+                step = lrb * (m / (1 - b1 ** (t + 1))) / ((v / (1 - b2 ** (t + 1))).sqrt() + eps)
+                delta = (best_delta - step).requires_grad_(True)
+        return best_logits.float()
+
+
 # ============================================================================ models
 # Shared blocks are in models_common.py, the TRM core in trm.py; HRM stays here.
 class HRM(Core):
@@ -125,8 +219,10 @@ def wilson(k, n, z=1.96):
 
 
 @torch.no_grad()
-def play(model, W, H, M, n_games, tlimit, S, thr, dev, amp, chunk_cells=200_000, carry=True):
-    """Play up to n_games (stops early after tlimit seconds). Returns win rate, 95% CI and mean progress."""
+def play(model, W, H, M, n_games, tlimit, S, thr, dev, amp, chunk_cells=200_000, carry=True,
+         opt_steps=0, opt_lr=0.01, opt_beta=0.1):
+    """Play up to n_games (stops early after tlimit seconds). Returns win rate, 95% CI and mean progress.
+    opt_steps > 0: before acting, refine each move's logits by latent optimization against the rule energy (refine)."""
     wins = played = 0
     progress = 0.0
     t0 = time.time()
@@ -148,7 +244,9 @@ def play(model, W, H, M, n_games, tlimit, S, thr, dev, amp, chunk_cells=200_000,
             with autocast(amp):
                 for _ in range(S):
                     st, logits = model.segment(st, x)
-            sa[idx], sb[idx] = st[0].to(sa.dtype), st[1].to(sb.dtype)
+            sa[idx], sb[idx] = st[0].to(sa.dtype), st[1].to(sb.dtype)   # carried state = the network's own
+            if opt_steps > 0:
+                logits = refine(model, st, r, c, M, opt_steps, opt_lr, opt_beta)
             click = policy_clicks(torch.sigmoid(logits.float()), r, thr)
             hit = (click & mi).any((1, 2))
             nr = flood(r | (click & ~mi), mi, c)
@@ -310,7 +408,7 @@ def train(a):
                     iters=it, updates=prev['updates'] + upd, phase_updates=upd, phase_minutes=round(t_train / 60, 2),
                     init_from=prev['init'], prev_updates=prev['updates'], prev_minutes=prev['minutes'],
                     ref_rate=prev['rate'], device=gpu, segments=a.segments, thr=a.thr, lr=a.lr, ema=a.ema,
-                    p_agent=a.p_agent, weights=use, partial=partial, cfg=cfg)
+                    p_agent=a.p_agent, consistency_weight=a.consistency_weight, weights=use, partial=partial, cfg=cfg)
 
     def atomic_save(obj, path):                               # never leave a half-written file if the machine stops
         torch.save(obj, path + '.tmp')
@@ -346,6 +444,9 @@ def train(a):
             with autocast(amp):
                 st, logits = model.segment([st[0].detach(), st[1].detach()], x)
             loss = (F.binary_cross_entropy_with_logits(logits.float(), tgt, reduction='none') * w).sum() / w.sum()
+            if a.consistency_weight > 0:                      # strategy 6: make the network itself respect the rules
+                loss = loss + a.consistency_weight * rule_energy(torch.sigmoid(logits.float()), p.rev, p.counts,
+                                                                 p.M)[0].mean()
             opt.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
             scaler.unscale_(opt)
@@ -426,16 +527,20 @@ def evaluate(a):
     S, thr = a.segments or ck['S'], a.thr or ck['thr']
     m = ck['meta']
     print(f"{m['arch'].upper()} {m['params']:,} params, trained {m['train_minutes']} min / {m['updates']} updates on "
-          f"{m['device']}; eval on {dev} with {use} weights, segments {S}, thr {thr}, carry {not a.no_carry}")
+          f"{m['device']}; eval on {dev} with {use} weights, segments {S}, thr {thr}, carry {not a.no_carry}, "
+          f"seed {a.seed}, opt_steps {a.opt_steps} (lr {a.opt_lr}, beta {a.opt_beta})")
     chunk = a.chunk_cells or (200_000 if amp else 30_000)
     out = {}
     for spec in a.boards.split(','):
         W, H, M = (int(v) for v in spec.lower().split('x'))
-        r = play(model, W, H, M, a.games, a.minutes_per_board * 60, S, thr, dev, amp, chunk, not a.no_carry)
+        torch.manual_seed(a.seed)                             # every setting plays the same boards
+        r = play(model, W, H, M, a.games, a.minutes_per_board * 60, S, thr, dev, amp, chunk, not a.no_carry,
+                 a.opt_steps, a.opt_lr, a.opt_beta)
         out[spec] = r
         print(fmt(f'{W}x{H}/{M}', r), flush=True)
     if a.save:
-        json.dump(dict(ckpt=a.ckpt, segments=S, thr=thr, carry=not a.no_carry, results=out), open(a.save, 'w'), indent=2)
+        json.dump(dict(ckpt=a.ckpt, segments=S, thr=thr, carry=not a.no_carry, seed=a.seed, opt_steps=a.opt_steps,
+                       opt_lr=a.opt_lr, opt_beta=a.opt_beta, results=out), open(a.save, 'w'), indent=2)
 
 
 def main():
@@ -473,6 +578,8 @@ def main():
     t.add_argument('--ttc_scale', type=float, default=1.0, help='scale games and time caps of the test-time comparison')
     t.add_argument('--log_every', type=int, default=50)
     t.add_argument('--seed', type=int, default=0)
+    t.add_argument('--consistency_weight', type=float, default=0.0,
+                   help='add this times the rule energy (clue sums, mine count) to each segment loss (0 = off)')
     e = sub.add_parser('eval')
     e.add_argument('--ckpt', required=True)
     e.add_argument('--boards', default='8x8x10,9x9x10,16x16x40,15x13x40,30x16x99', help='comma list of WxHxMINES')
@@ -485,6 +592,12 @@ def main():
     e.add_argument('--weights', choices=['ema', 'raw'], help='default: whichever won the post-training check')
     e.add_argument('--no_carry', action='store_true', help='reset the latent state every move')
     e.add_argument('--save', help='write results JSON here')
+    e.add_argument('--seed', type=int, default=0, help='torch seed set before each board, so settings share boards')
+    e.add_argument('--opt_steps', type=int, default=0, help='latent-optimization steps per move against the rule '
+                                                            'energy (0 = off)')
+    e.add_argument('--opt_lr', type=float, default=0.01, help='initial Adam step size for the latent offset '
+                                                            '(halved per board after a rejected step)')
+    e.add_argument('--opt_beta', type=float, default=0.1, help='penalty on the mean squared latent offset')
     a = ap.parse_args()
     train(a) if a.cmd == 'train' else evaluate(a)
 
