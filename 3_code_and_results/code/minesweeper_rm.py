@@ -134,7 +134,8 @@ def refine(model, state0, rev, counts, M, steps, lr=0.01, beta=0.1, w_clue=1.0, 
     if steps <= 0:
         return model.head(state0[0]).squeeze(1).float()
     dev = state0[0].device
-    with torch.enable_grad(), torch.autocast(dev.type, enabled=False):
+    no_amp = torch.autocast('cuda', enabled=False) if dev.type == 'cuda' else contextlib.nullcontext()  # torch 2.2
+    with torch.enable_grad(), no_amp:                         # has no autocast for 'mps', so only touch it on CUDA
         z = state0[0].detach().float()
         B = z.shape[0]
         delta = torch.zeros_like(z, requires_grad=True)
@@ -383,6 +384,7 @@ def train(a):
     by_upd = a.eval_every_updates > 0                         # learning-curve points every N updates, else every N minutes
     step_eval = a.eval_every_updates if by_upd else a.eval_every * 60
     next_eval = step_eval if step_eval > 0 else float('inf')
+    energy_ema = None
     t_train, it, upd, loss_ema, curve, final, ttc = 0.0, 0, 0, None, list(ck0.get('curve', [])) if ck0 else [], {}, []
     if stt is not None:
         ema.load_state_dict(stt['ema'])
@@ -408,7 +410,8 @@ def train(a):
                     iters=it, updates=prev['updates'] + upd, phase_updates=upd, phase_minutes=round(t_train / 60, 2),
                     init_from=prev['init'], prev_updates=prev['updates'], prev_minutes=prev['minutes'],
                     ref_rate=prev['rate'], device=gpu, segments=a.segments, thr=a.thr, lr=a.lr, ema=a.ema,
-                    p_agent=a.p_agent, consistency_weight=a.consistency_weight, weights=use, partial=partial, cfg=cfg)
+                    p_agent=a.p_agent, consistency_weight=a.consistency_weight,
+                    consistency_ramp=a.consistency_ramp, weights=use, partial=partial, cfg=cfg)
 
     def atomic_save(obj, path):                               # never leave a half-written file if the machine stops
         torch.save(obj, path + '.tmp')
@@ -443,10 +446,13 @@ def train(a):
                 g['lr'] = lr
             with autocast(amp):
                 st, logits = model.segment([st[0].detach(), st[1].detach()], x)
-            loss = (F.binary_cross_entropy_with_logits(logits.float(), tgt, reduction='none') * w).sum() / w.sum()
+            bce = (F.binary_cross_entropy_with_logits(logits.float(), tgt, reduction='none') * w).sum() / w.sum()
+            loss = bce
             if a.consistency_weight > 0:                      # strategy 6: make the network itself respect the rules
-                loss = loss + a.consistency_weight * rule_energy(torch.sigmoid(logits.float()), p.rev, p.counts,
-                                                                 p.M)[0].mean()
+                energy = rule_energy(torch.sigmoid(logits.float()), p.rev, p.counts, p.M)[0].mean()
+                ramp = min(1.0, (upd + 1) / a.consistency_ramp) if a.consistency_ramp > 0 else 1.0
+                loss = bce + a.consistency_weight * ramp * energy   # ramped in: far from calibration the energy is
+                                                                   # O(10-100) and would swamp the BCE early on
             opt.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
             scaler.unscale_(opt)
@@ -461,8 +467,11 @@ def train(a):
         p.state = [st[0].detach(), st[1].detach()]           # carry the latent state to this game's next move
         p.pm = torch.sigmoid(logits.detach().float())
         it += 1
-        l = loss.item()
+        l = bce.item()                                        # logged loss stays the BCE, comparable across runs
         loss_ema = l if loss_ema is None else 0.98 * loss_ema + 0.02 * l
+        if a.consistency_weight > 0:
+            e_ = energy.item()
+            energy_ema = e_ if energy_ema is None else 0.98 * energy_ema + 0.02 * e_
         t_train += time.time() - t0
         if it % a.log_every == 0:
             agent = '' if a.p_agent <= 0 else '  on-policy win ' + '  '.join(
@@ -470,6 +479,7 @@ def train(a):
             for q in pools:
                 q.wins = q.losses = 0
             log(f"t {t_train / 60:6.2f}m  it {it:6d}  upd {upd:6d}  lr {lr:.2e}  loss {loss_ema:.4f}  "
+                + (f"energy {energy_ema:.4f}  " if energy_ema is not None else '') +
                 f"{it / max(t_train, 1e-9):.2f} it/s  ({100 * progress():.1f}% of budget){agent}")
         if (upd if by_upd else t_train) >= next_eval and progress() < 1.0:   # learning-curve point (not training time)
             torch.backends.cudnn.benchmark = False             # live weights: EMA lag would penalise the slower model
@@ -579,7 +589,10 @@ def main():
     t.add_argument('--log_every', type=int, default=50)
     t.add_argument('--seed', type=int, default=0)
     t.add_argument('--consistency_weight', type=float, default=0.0,
-                   help='add this times the rule energy (clue sums, mine count) to each segment loss (0 = off)')
+                   help='add this times the rule energy (clue sums, mine count) to each segment loss (0 = off). '
+                        'The log shows BCE as "loss" and the energy separately')
+    t.add_argument('--consistency_ramp', type=int, default=2000,
+                   help='ramp the consistency weight linearly from 0 over this many updates (0 = no ramp)')
     e = sub.add_parser('eval')
     e.add_argument('--ckpt', required=True)
     e.add_argument('--boards', default='8x8x10,9x9x10,16x16x40,15x13x40,30x16x99', help='comma list of WxHxMINES')
@@ -594,7 +607,8 @@ def main():
     e.add_argument('--save', help='write results JSON here')
     e.add_argument('--seed', type=int, default=0, help='torch seed set before each board, so settings share boards')
     e.add_argument('--opt_steps', type=int, default=0, help='latent-optimization steps per move against the rule '
-                                                            'energy (0 = off)')
+                                                            'energy (0 = off). Holds several fp32 copies of the '
+                                                            'state; lower --chunk_cells if CUDA runs out of memory')
     e.add_argument('--opt_lr', type=float, default=0.01, help='initial Adam step size for the latent offset '
                                                             '(halved per board after a rejected step)')
     e.add_argument('--opt_beta', type=float, default=0.1, help='penalty on the mean squared latent offset')
