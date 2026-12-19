@@ -24,6 +24,8 @@ class Prop(Core):
 
     def __init__(s, cin=12, d=128, blocks=1, iters=30, iters_min=10, grad_iters=0):
         super().__init__(cin, d)
+        if not 1 <= iters_min <= iters:
+            raise ValueError(f'need 1 <= iters_min <= iters, got iters_min={iters_min}, iters={iters}')
         s.iters, s.iters_min, s.grad_iters = iters, iters_min, grad_iters
         s.net = Reasoner(d, blocks)
 
