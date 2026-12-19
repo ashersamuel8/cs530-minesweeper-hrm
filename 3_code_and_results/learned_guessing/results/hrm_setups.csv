@@ -1,0 +1,4 @@
+setup,boards,win_pct,change_from_hrm_alone,ci95_low,ci95_high
+HRM alone,4000,35.35,0.0,0.0,0.0
+HRM + outcome head,4000,35.93,0.57,-1.19,2.34
+HRM + value head + one-step lookahead,4000,39.83,4.47,2.71,6.24
