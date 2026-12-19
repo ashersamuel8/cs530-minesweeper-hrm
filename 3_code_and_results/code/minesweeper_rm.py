@@ -17,6 +17,9 @@ deep supervision (S segments per move, one optimizer step each); latent state ca
 "carry Z"); EMA weights (kept only if they beat the live weights after training); 2-layer per-cell head trained with gamma=0 hindsight targets, i.e. P(mine) for every cell.
 Policy: reveal every cell with P(mine) < thr; if there is none, reveal the single safest cell.
 
+Multi-scale HRM (strategy 3): --h_scale 2 runs the H module on a 2x coarser grid, so H carries long-range constraints
+and L does local deductions. It changes the architecture, so it trains from scratch (no --init from older checkpoints).
+
 Files: this script (environment, HRM, training, evaluation, CLI), models_common.py (shared blocks) and trm.py (TRM).
 Keep the three files in the same folder.
 """
@@ -79,33 +82,50 @@ def policy_clicks(pm, rev, thr):
 # ============================================================================ models
 # Shared blocks are in models_common.py, the TRM core in trm.py; HRM stays here.
 class HRM(Core):
-    """state = (zH, zL). Per segment: N cycles x (T L-steps, then 1 H-step); gradient only through the last L and H step."""
+    """state = (zH, zL). Per segment: N cycles x (T L-steps, then 1 H-step); gradient only through the last L and H step.
 
-    def __init__(s, cin=12, d=384, blocks=4, N=2, T=2):
+    h_scale > 1 makes the hierarchy spatial as well as temporal (multi-scale HRM, after Value Iteration Networks and
+    Cognitive Mapping): zH lives on a grid h_scale times coarser, so each H-step spreads information h_scale times
+    further across the board; L works at full resolution on the upsampled zH. The head then reads zL + up(zH), since a
+    coarse zH alone can't give per-cell answers. h_scale = 1 is the original HRM, unchanged."""
+
+    def __init__(s, cin=12, d=384, blocks=4, N=2, T=2, h_scale=1):
         super().__init__(cin, d)
-        s.N, s.T = N, T
+        s.N, s.T, s.hs = N, T, h_scale
         s.H, s.L = Reasoner(d, blocks), Reasoner(d, blocks)
+
+    def init_state(s, B, H, W):
+        zH, zL = super().init_state(B, -(-H // s.hs), -(-W // s.hs))[0], super().init_state(B, H, W)[1]
+        return [zH, zL]
+
+    def down(s, z):                                           # full -> coarse grid (mean over hs x hs patches)
+        return z if s.hs == 1 else F.avg_pool2d(z, s.hs, ceil_mode=True)
+
+    def up(s, z, H, W):                                       # coarse -> full grid (copy each patch value)
+        return z if s.hs == 1 else z.repeat_interleave(s.hs, 2).repeat_interleave(s.hs, 3)[:, :, :H, :W]
 
     def segment(s, state, x):
         zH, zL = state
+        H, W = x.shape[-2:]
         xe = s.embed(x)
         with torch.no_grad():
             for i in range(s.N * s.T - 1):
-                zL = s.L(zL, zH + xe)
+                zL = s.L(zL, s.up(zH, H, W) + xe)
                 if (i + 1) % s.T == 0:
-                    zH = s.H(zH, zL)
-        zL = s.L(zL, zH + xe)
-        zH = s.H(zH, zL)
-        return [zH, zL], s.head(zH).squeeze(1)
+                    zH = s.H(zH, s.down(zL))
+        zL = s.L(zL, s.up(zH, H, W) + xe)
+        zH = s.H(zH, s.down(zL))
+        out = zH if s.hs == 1 else zL + s.up(zH, H, W)
+        return [zH, zL], s.head(out).squeeze(1)
 
 
-DEFAULTS = {'hrm': dict(d=384, blocks=4, N=2, T=2, n=None),   # ~22.5M params
-            'trm': dict(d=736, blocks=2, N=None, T=2, n=3)}  # ~20.6M params
+DEFAULTS = {'hrm': dict(d=384, blocks=4, N=2, T=2, n=None, h_scale=1),   # ~22.5M params
+            'trm': dict(d=736, blocks=2, N=None, T=2, n=3, h_scale=None)}  # ~20.6M params
 
 
 def build(cfg):
     if cfg['arch'] == 'hrm':
-        return HRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['N'], cfg['T'])
+        return HRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['N'], cfg['T'], cfg.get('h_scale') or 1)
     return TRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['T'], cfg['n'])
 
 
@@ -457,6 +477,8 @@ def main():
     t.add_argument('--blocks', type=int, help='blocks per module (default hrm 4 per H and L, trm 2)')
     t.add_argument('--N', type=int, help='HRM high-level cycles per segment (default 2)')
     t.add_argument('--T', type=int, help='HRM low-level steps per cycle / TRM recursions per segment (default 2)')
+    t.add_argument('--h_scale', type=int, help='HRM: run the H module on a grid this many times coarser '
+                                                 '(multi-scale HRM; default 1 = original). Train from scratch')
     t.add_argument('--n', type=int, help='TRM latent updates per recursion (default 3; paper uses T=3, n=6)')
     t.add_argument('--segments', type=int, default=2, help='deep-supervision segments per move')
     t.add_argument('--lr', type=float, default=3e-4)
