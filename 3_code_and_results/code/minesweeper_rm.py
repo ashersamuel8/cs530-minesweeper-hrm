@@ -102,14 +102,14 @@ class HRM(Core):
         return [zH, zL], s.head(zH).squeeze(1)
 
 
-DEFAULTS = {'hrm': dict(d=384, blocks=4, N=2, T=2, n=None, z_scale=None),   # ~22.5M params
-            'trm': dict(d=736, blocks=2, N=None, T=2, n=3, z_scale=1)}  # ~20.6M params
+DEFAULTS = {'hrm': dict(d=384, blocks=4, N=2, T=2, n=None, z_scale=None, y_input=None),   # ~22.5M params
+            'trm': dict(d=736, blocks=2, N=None, T=2, n=3, z_scale=1, y_input=None)}  # ~20.6M params
 
 
 def build(cfg):
     if cfg['arch'] == 'hrm':
         return HRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['N'], cfg['T'])
-    return TRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['T'], cfg['n'], cfg.get('z_scale') or 1)
+    return TRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['T'], cfg['n'], cfg.get('z_scale') or 1, cfg.get('y_input'))
 
 
 def autocast(amp):
@@ -264,6 +264,10 @@ def train(a):
         cfg, prev = stt['cfg'], stt['prev']
     elif ck0 is not None:
         cfg = ck0['cfg']
+        if cfg['arch'] == 'trm' and a.z_scale is not None and a.z_scale != (cfg.get('z_scale') or 1):
+            raise SystemExit(f"--z_scale {a.z_scale} changes the architecture of {a.init}; train it from scratch")
+        if cfg['arch'] == 'trm' and a.y_input is not None:   # adds no weights, so it can change when warm-starting
+            cfg = dict(cfg, y_input=a.y_input)
         prev = dict(updates=ck0['meta']['updates'], minutes=ck0['meta']['train_minutes'], init=a.init,
                     rate=ck0['meta']['updates'] / max(ck0['meta']['train_minutes'], 1e-9))   # updates/min, first phase
     else:
@@ -463,6 +467,9 @@ def main():
     t.add_argument('--n', type=int, help='TRM latent updates per recursion (default 3; paper uses T=3, n=6)')
     t.add_argument('--z_scale', type=int, help='TRM: keep the reasoning state z on a grid this many times coarser '
                                                  '(multi-scale TRM; default 1 = original). Train from scratch')
+    t.add_argument('--y_input', type=int, choices=[0, 1],
+                   help='TRM: also feed the input to the answer-state update (default: 1 when --z_scale > 1, else 0); '
+                        'use --z_scale 1 --y_input 1 as the control for a multi-scale run')
     t.add_argument('--segments', type=int, default=2, help='deep-supervision segments per move')
     t.add_argument('--lr', type=float, default=3e-4)
     t.add_argument('--warmup', type=int, default=200)
