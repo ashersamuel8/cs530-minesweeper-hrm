@@ -242,11 +242,12 @@ class Pool:
             click = torch.zeros(s.B, s.H * s.W, dtype=torch.bool, device=s.dev)
             click.scatter_(1, pick[:, None], True)
             s.rev = flood(s.rev | (click.view_as(cand) & cand), s.mines, s.counts)
-        won = ((~s.rev & ~s.mines).sum((1, 2)) == 0) & ~lost
+        done = (~s.rev & ~s.mines).sum((1, 2)) == 0          # every safe cell is open
+        won = done & ~lost
         s.losses += int(lost.sum())                           # recover: number of mistakes, not of ended games
-        if s.recover:
-            s.wins += int((won & s.agent & ~s.dirty).sum())
-            s.reset(won, model)
+        if s.recover:                                         # a board finished in a turn with a mistake must still
+            s.wins += int((won & s.agent & ~s.dirty).sum())   # reset, or only mines remain and the agent clicks one
+            s.reset(done, model)                              # every turn forever (dirty already marks it unclean)
         else:
             s.wins += int((won & s.agent).sum())
             s.reset(won | lost, model)
