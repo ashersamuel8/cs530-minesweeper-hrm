@@ -21,6 +21,10 @@ Deep recursion (strategy 1): --full_grad backpropagates HRM through its whole la
 --warm_segments K runs 0..K extra gradient-free segments before each move's supervised ones, so more thinking at play
 time keeps helping. Measure it with: eval --segments_sweep 1,2,4,8,16 (same boards for every setting).
 
+On-policy recovery (strategy 2): with --p_agent 0.7 --recover, most training games are played by the agent itself and
+continue past its mistakes, which get extra loss weight (--mistake_weight). Supervised first, then the agent's own
+games, as in AlphaGo; continuing from mistakes follows DAgger. Fine-tune an existing checkpoint with --init.
+
 Files: this script (environment, HRM, training, evaluation, CLI), models_common.py (shared blocks) and trm.py (TRM).
 Keep the three files in the same folder.
 """
@@ -198,14 +202,20 @@ TTC = [  # test-time variants (more segments per move / stricter reveal threshol
 
 class Pool:
     """A batch of in-progress games of one size. A fraction p_agent of games is driven by the agent's own policy
-    (on-policy states; a game ends when it hits a mine), the rest by an oracle making random safe, mostly frontier,
-    clicks. Labels are the true mine positions either way."""
+    (on-policy states), the rest by an oracle making random safe, mostly frontier, clicks. Labels are the true mine
+    positions either way.
 
-    def __init__(s, W, H, M, B, clicks, model, dev, p_agent):
-        s.W, s.H, s.M, s.B, s.clicks, s.dev, s.p_agent = W, H, M, B, clicks, dev, p_agent
+    Without recover, an agent game ends when it clicks a mine. With recover (DAgger-style), the mine is not revealed,
+    the game goes on from the position just before the mistake, the oracle makes that move's progress instead, and
+    the mistaken cells are kept in s.mistake so the loss can weight them. Only games with no mistakes count as wins."""
+
+    def __init__(s, W, H, M, B, clicks, model, dev, p_agent, recover=False):
+        s.W, s.H, s.M, s.B, s.clicks, s.dev, s.p_agent, s.recover = W, H, M, B, clicks, dev, p_agent, recover
         s.mines, s.counts = new_boards(B, W, H, M, dev)
         s.rev = first_click(s.mines, s.counts)
         s.agent = torch.rand(B, device=dev) < p_agent
+        s.dirty = torch.zeros(B, dtype=torch.bool, device=dev)      # game had a mistake (recover mode)
+        s.mistake = torch.zeros_like(s.mines)                       # mines the agent clicked this move
         s.state = model.init_state(B, H, W)
         s.pm, s.wins, s.losses = None, 0, 0
 
@@ -216,16 +226,22 @@ class Pool:
         m, c = new_boards(n, s.W, s.H, s.M, s.dev)
         s.mines[mask], s.counts[mask], s.rev[mask] = m, c, first_click(m, c)
         s.agent[mask] = torch.rand(n, device=s.dev) < s.p_agent
+        s.dirty[mask] = False
         a, b = model.init_state(n, s.H, s.W)
         s.state[0][mask], s.state[1][mask] = a.to(s.state[0].dtype), b.to(s.state[1].dtype)
 
     def advance(s, model, thr):
         lost = torch.zeros(s.B, dtype=torch.bool, device=s.dev)
+        s.mistake = torch.zeros_like(s.mines)
         if s.pm is not None:                                  # agent-driven games follow the current policy
             click = policy_clicks(s.pm, s.rev, thr) & s.agent[:, None, None]
-            lost = (click & s.mines).any((1, 2))
+            s.mistake = click & s.mines
+            lost = s.mistake.any((1, 2))
             s.rev = flood(s.rev | (click & ~s.mines), s.mines, s.counts)
         oracle = ~s.agent
+        if s.recover:                                         # keep playing past the mistake; the oracle moves
+            oracle = oracle | lost                            # this turn so the game can't stall on the same mine
+            s.dirty |= lost
         for _ in range(int(torch.randint(1, s.clicks + 1, (1,)))):
             safe = ~s.rev & ~s.mines
             front = frontier(s.rev) & safe
@@ -235,10 +251,15 @@ class Pool:
             click = torch.zeros(s.B, s.H * s.W, dtype=torch.bool, device=s.dev)
             click.scatter_(1, pick[:, None], True)
             s.rev = flood(s.rev | (click.view_as(cand) & cand), s.mines, s.counts)
-        won = ((~s.rev & ~s.mines).sum((1, 2)) == 0) & ~lost
-        s.wins += int((won & s.agent).sum())
-        s.losses += int(lost.sum())
-        s.reset(won | lost, model)
+        done = (~s.rev & ~s.mines).sum((1, 2)) == 0          # every safe cell is open
+        won = done & ~lost
+        s.losses += int(lost.sum())                           # recover: number of mistakes, not of ended games
+        if s.recover:                                         # a board finished in a turn with a mistake must still
+            s.wins += int((won & s.agent & ~s.dirty).sum())   # reset, or only mines remain and the agent clicks one
+            s.reset(done, model)                              # every turn forever (dirty already marks it unclean)
+        else:
+            s.wins += int((won & s.agent).sum())
+            s.reset(won | lost, model)
 
 
 def make_scaler(amp):
@@ -311,7 +332,7 @@ def train(a):
                                                if prev['init'] else '')
         + (f"  | RESUMED at {upd:,} updates" if stt is not None else ''))
 
-    pools = [Pool(W, H, M, max(1, int(B * a.batch_scale)), k, model, dev, a.p_agent)
+    pools = [Pool(W, H, M, max(1, int(B * a.batch_scale)), k, model, dev, a.p_agent, a.recover)
              for W, H, M, B, k, _ in TRAIN_SPECS]
     probs = torch.tensor([s[-1] for s in TRAIN_SPECS])
     sd = lambda net, dt: {k: v.detach().to(dt).cpu().contiguous() for k, v in net.state_dict().items()}
@@ -324,7 +345,8 @@ def train(a):
                     iters=it, updates=prev['updates'] + upd, phase_updates=upd, phase_minutes=round(t_train / 60, 2),
                     init_from=prev['init'], prev_updates=prev['updates'], prev_minutes=prev['minutes'],
                     ref_rate=prev['rate'], device=gpu, segments=a.segments, thr=a.thr, lr=a.lr, ema=a.ema,
-                    p_agent=a.p_agent, warm_segments=a.warm_segments, weights=use, partial=partial, cfg=cfg)
+                    p_agent=a.p_agent, warm_segments=a.warm_segments, recover=a.recover,
+                    mistake_weight=a.mistake_weight, weights=use, partial=partial, cfg=cfg)
 
     def atomic_save(obj, path):                               # never leave a half-written file if the machine stops
         torch.save(obj, path + '.tmp')
@@ -350,6 +372,8 @@ def train(a):
         p.advance(model, a.thr)
         x = encode(p.rev, p.counts, p.M).contiguous(memory_format=cl)
         w = (~p.rev).float() * (0.25 + 0.75 * frontier(p.rev).float())   # frontier cells weigh 4x interior ones
+        if a.recover and a.mistake_weight > 0:                # the agent's own mistakes weigh extra
+            w = w + a.mistake_weight * p.mistake.float()
         tgt = p.mines.float()
         st = p.state
         if a.warm_segments > 0:                               # a random number of extra passes without gradients, so
@@ -384,8 +408,13 @@ def train(a):
         loss_ema = l if loss_ema is None else 0.98 * loss_ema + 0.02 * l
         t_train += time.time() - t0
         if it % a.log_every == 0:
-            agent = '' if a.p_agent <= 0 else '  on-policy win ' + '  '.join(
-                f"{q.W}x{q.H}:{q.wins / max(q.wins + q.losses, 1):.2f}({q.wins + q.losses})" for q in pools)
+            if a.p_agent <= 0:
+                agent = ''
+            elif a.recover:                                   # games don't end on a mine: report clean wins, mistakes
+                agent = '  on-policy clean wins/mistakes ' + '  '.join(f"{q.W}x{q.H}:{q.wins}/{q.losses}" for q in pools)
+            else:
+                agent = '  on-policy win ' + '  '.join(
+                    f"{q.W}x{q.H}:{q.wins / max(q.wins + q.losses, 1):.2f}({q.wins + q.losses})" for q in pools)
             for q in pools:
                 q.wins = q.losses = 0
             log(f"t {t_train / 60:6.2f}m  it {it:6d}  upd {upd:6d}  lr {lr:.2e}  loss {loss_ema:.4f}  "
@@ -496,6 +525,11 @@ def main():
     t.add_argument('--p_agent', type=float, default=0.0,
                    help='fraction of training games driven by the agent itself (on-policy); 0 = oracle only, which '
                         'trained better in short CPU tests')
+    t.add_argument('--recover', action='store_true',
+                   help='agent-driven games continue past a mine click (DAgger-style) instead of ending; use with '
+                        '--p_agent, e.g. 0.7 when fine-tuning a trained checkpoint')
+    t.add_argument('--mistake_weight', type=float, default=4.0,
+                   help='with --recover: extra loss weight on cells where the agent just clicked a mine')
     t.add_argument('--thr', type=float, default=2e-3, help='reveal every cell with P(mine) below this')
     t.add_argument('--eval_every', type=float, default=6.0, help='training minutes between learning-curve evals (0=off)')
     t.add_argument('--eval_scale', type=float, default=1.0, help='scale games and time caps of all evaluations')
