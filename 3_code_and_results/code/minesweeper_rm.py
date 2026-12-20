@@ -17,6 +17,10 @@ deep supervision (S segments per move, one optimizer step each); latent state ca
 "carry Z"); EMA weights (kept only if they beat the live weights after training); 2-layer per-cell head trained with gamma=0 hindsight targets, i.e. P(mine) for every cell.
 Policy: reveal every cell with P(mine) < thr; if there is none, reveal the single safest cell.
 
+Deep recursion (strategy 1): --full_grad backpropagates HRM through its whole last cycle (as TRM does), and
+--warm_segments K runs 0..K extra gradient-free segments before each move's supervised ones, so more thinking at play
+time keeps helping. Measure it with: eval --segments_sweep 1,2,4,8,16 (same boards for every setting).
+
 Files: this script (environment, HRM, training, evaluation, CLI), models_common.py (shared blocks) and trm.py (TRM).
 Keep the three files in the same folder.
 """
@@ -79,22 +83,27 @@ def policy_clicks(pm, rev, thr):
 # ============================================================================ models
 # Shared blocks are in models_common.py, the TRM core in trm.py; HRM stays here.
 class HRM(Core):
-    """state = (zH, zL). Per segment: N cycles x (T L-steps, then 1 H-step); gradient only through the last L and H step."""
+    """state = (zH, zL). Per segment: N cycles x (T L-steps, then 1 H-step).
 
-    def __init__(s, cin=12, d=384, blocks=4, N=2, T=2):
+    Gradient: by default only through the last L and H step (HRM's one-step approximation, which assumes the recurrence
+    has settled). With full_grad, through the whole last cycle (all T L-steps and the H-step), as TRM does."""
+
+    def __init__(s, cin=12, d=384, blocks=4, N=2, T=2, full_grad=False):
         super().__init__(cin, d)
-        s.N, s.T = N, T
+        s.N, s.T, s.full_grad = N, T, full_grad
         s.H, s.L = Reasoner(d, blocks), Reasoner(d, blocks)
 
     def segment(s, state, x):
         zH, zL = state
         xe = s.embed(x)
+        k = s.T if s.full_grad else 1                           # L-steps of the last cycle that get gradients
         with torch.no_grad():
-            for i in range(s.N * s.T - 1):
+            for i in range(s.N * s.T - k):
                 zL = s.L(zL, zH + xe)
                 if (i + 1) % s.T == 0:
                     zH = s.H(zH, zL)
-        zL = s.L(zL, zH + xe)
+        for _ in range(k):
+            zL = s.L(zL, zH + xe)
         zH = s.H(zH, zL)
         return [zH, zL], s.head(zH).squeeze(1)
 
@@ -105,7 +114,7 @@ DEFAULTS = {'hrm': dict(d=384, blocks=4, N=2, T=2, n=None),   # ~22.5M params
 
 def build(cfg):
     if cfg['arch'] == 'hrm':
-        return HRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['N'], cfg['T'])
+        return HRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['N'], cfg['T'], cfg.get('full_grad', False))
     return TRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['T'], cfg['n'])
 
 
@@ -268,6 +277,11 @@ def train(a):
         for k, v in DEFAULTS[a.arch].items():
             cfg[k] = getattr(a, k) if getattr(a, k) is not None else v
         prev = dict(updates=0, minutes=0.0, init=None, rate=None)
+    if stt is None and a.full_grad and cfg['arch'] == 'hrm':  # a training choice: also allowed when warm-starting
+        cfg = dict(cfg, full_grad=True)
+    elif a.full_grad:
+        log('note: --full_grad ignored: ' + ('resuming keeps the saved settings' if stt is not None else
+                                            'TRM already backpropagates through its whole last recursion'))
     cl = torch.channels_last if amp else torch.contiguous_format
     model = build(cfg)
     if stt is not None:
@@ -310,7 +324,7 @@ def train(a):
                     iters=it, updates=prev['updates'] + upd, phase_updates=upd, phase_minutes=round(t_train / 60, 2),
                     init_from=prev['init'], prev_updates=prev['updates'], prev_minutes=prev['minutes'],
                     ref_rate=prev['rate'], device=gpu, segments=a.segments, thr=a.thr, lr=a.lr, ema=a.ema,
-                    p_agent=a.p_agent, weights=use, partial=partial, cfg=cfg)
+                    p_agent=a.p_agent, warm_segments=a.warm_segments, weights=use, partial=partial, cfg=cfg)
 
     def atomic_save(obj, path):                               # never leave a half-written file if the machine stops
         torch.save(obj, path + '.tmp')
@@ -338,7 +352,13 @@ def train(a):
         w = (~p.rev).float() * (0.25 + 0.75 * frontier(p.rev).float())   # frontier cells weigh 4x interior ones
         tgt = p.mines.float()
         st = p.state
-        for _ in range(a.segments):                           # deep supervision: one optimizer step per segment
+        if a.warm_segments > 0:                               # a random number of extra passes without gradients, so
+            m = int(torch.randint(0, a.warm_segments + 1, (1,)))   # the model learns to improve any state it is handed
+            if m:
+                with torch.no_grad(), autocast(amp):
+                    for _ in range(m):
+                        st, _ = model.segment(st, x)
+        for _ in range(a.segments):                          # deep supervision: one optimizer step per segment
             frac = progress()
             lr = a.lr * min(1.0, (upd + 1) / a.warmup) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * frac)))
             for g in opt.param_groups:
@@ -424,18 +444,23 @@ def evaluate(a):
     model.load_state_dict({k: v.float() for k, v in ck[use].items()})
     model = model.to(dev).eval()
     S, thr = a.segments or ck['S'], a.thr or ck['thr']
+    sweep = [int(v) for v in a.segments_sweep.split(',')] if a.segments_sweep else [S]
     m = ck['meta']
     print(f"{m['arch'].upper()} {m['params']:,} params, trained {m['train_minutes']} min / {m['updates']} updates on "
-          f"{m['device']}; eval on {dev} with {use} weights, segments {S}, thr {thr}, carry {not a.no_carry}")
+          f"{m['device']}; eval on {dev} with {use} weights, segments {sweep}, thr {thr}, carry {not a.no_carry}")
     chunk = a.chunk_cells or (200_000 if amp else 30_000)
     out = {}
-    for spec in a.boards.split(','):
-        W, H, M = (int(v) for v in spec.lower().split('x'))
-        r = play(model, W, H, M, a.games, a.minutes_per_board * 60, S, thr, dev, amp, chunk, not a.no_carry)
-        out[spec] = r
-        print(fmt(f'{W}x{H}/{M}', r), flush=True)
+    for S in sweep:
+        res = out.setdefault(str(S), {}) if a.segments_sweep else out
+        for spec in a.boards.split(','):
+            W, H, M = (int(v) for v in spec.lower().split('x'))
+            torch.manual_seed(a.seed)                         # same boards for every segments setting
+            r = play(model, W, H, M, a.games, a.minutes_per_board * 60, S, thr, dev, amp, chunk, not a.no_carry)
+            res[spec] = r
+            print(fmt(f'{W}x{H}/{M} S={S}', r), flush=True)
     if a.save:
-        json.dump(dict(ckpt=a.ckpt, segments=S, thr=thr, carry=not a.no_carry, results=out), open(a.save, 'w'), indent=2)
+        json.dump(dict(ckpt=a.ckpt, segments=sweep if a.segments_sweep else S, thr=thr, carry=not a.no_carry,
+                       results=out), open(a.save, 'w'), indent=2)
 
 
 def main():
@@ -459,6 +484,11 @@ def main():
     t.add_argument('--T', type=int, help='HRM low-level steps per cycle / TRM recursions per segment (default 2)')
     t.add_argument('--n', type=int, help='TRM latent updates per recursion (default 3; paper uses T=3, n=6)')
     t.add_argument('--segments', type=int, default=2, help='deep-supervision segments per move')
+    t.add_argument('--warm_segments', type=int, default=0,
+                   help='before the supervised segments of each move, run 0..K extra segments without gradients '
+                        '(random K each move), so extra thinking at play time keeps improving the answer')
+    t.add_argument('--full_grad', action='store_true',
+                   help='HRM: backpropagate through the whole last cycle instead of only the last L and H step')
     t.add_argument('--lr', type=float, default=3e-4)
     t.add_argument('--warmup', type=int, default=200)
     t.add_argument('--ema', type=float, default=0.999)
@@ -479,12 +509,14 @@ def main():
     e.add_argument('--games', type=int, default=500)
     e.add_argument('--minutes_per_board', type=float, default=5)
     e.add_argument('--segments', type=int)
+    e.add_argument('--segments_sweep', help='comma list of segments per move to compare, e.g. 1,2,4,8,16')
     e.add_argument('--thr', type=float)
     e.add_argument('--device')
     e.add_argument('--chunk_cells', type=int)
     e.add_argument('--weights', choices=['ema', 'raw'], help='default: whichever won the post-training check')
     e.add_argument('--no_carry', action='store_true', help='reset the latent state every move')
     e.add_argument('--save', help='write results JSON here')
+    e.add_argument('--seed', type=int, default=0, help='board seed (each board size restarts from it)')
     a = ap.parse_args()
     train(a) if a.cmd == 'train' else evaluate(a)
 
