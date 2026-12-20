@@ -25,14 +25,19 @@ On-policy recovery (strategy 2): with --p_agent 0.7 --recover, most training gam
 continue past its mistakes, which get extra loss weight (--mistake_weight). Supervised first, then the agent's own
 games, as in AlphaGo; continuing from mistakes follows DAgger. Fine-tune an existing checkpoint with --init.
 
-Files: this script (environment, HRM, training, evaluation, CLI), models_common.py (shared blocks) and trm.py (TRM).
-Keep the three files in the same folder.
+Propagation network (strategy 5, prop.py): --arch prop applies one small shared block many times (--iters, trained on
+a random count from --iters_min), re-injecting the input every iteration, as in Value Iteration Networks / recurrent
+"deep thinking" nets. A third form of recursion to compare with HRM and TRM. Measure with eval --iters_sweep 5,10,30,60.
+
+Files: this script (environment, HRM, training, evaluation, CLI), models_common.py (shared blocks), trm.py (TRM) and
+prop.py (propagation network). Keep the four files in the same folder.
 """
 import argparse, contextlib, copy, json, math, os, time
 import torch, torch.nn as nn, torch.nn.functional as F
 
 from models_common import Core, Reasoner
 from trm import TRM
+from prop import Prop
 
 
 # ============================================================================ environment (batched, any device)
@@ -112,11 +117,15 @@ class HRM(Core):
         return [zH, zL], s.head(zH).squeeze(1)
 
 
-DEFAULTS = {'hrm': dict(d=384, blocks=4, N=2, T=2, n=None),   # ~22.5M params
-            'trm': dict(d=736, blocks=2, N=None, T=2, n=3)}  # ~20.6M params
+_NO_PROP = dict(iters=None, iters_min=None, grad_iters=None)
+DEFAULTS = {'hrm': dict(d=384, blocks=4, N=2, T=2, n=None, **_NO_PROP),   # ~22.5M params
+            'trm': dict(d=736, blocks=2, N=None, T=2, n=3, **_NO_PROP),  # ~20.6M params
+            'prop': dict(d=128, blocks=1, N=None, T=None, n=None, iters=30, iters_min=10, grad_iters=0)}  # ~0.34M
 
 
 def build(cfg):
+    if cfg['arch'] == 'prop':
+        return Prop(cfg['cin'], cfg['d'], cfg['blocks'], cfg['iters'], cfg['iters_min'], cfg['grad_iters'])
     if cfg['arch'] == 'hrm':
         return HRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['N'], cfg['T'], cfg.get('full_grad', False))
     return TRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['T'], cfg['n'])
@@ -302,7 +311,8 @@ def train(a):
         cfg = dict(cfg, full_grad=True)
     elif a.full_grad:
         log('note: --full_grad ignored: ' + ('resuming keeps the saved settings' if stt is not None else
-                                            'TRM already backpropagates through its whole last recursion'))
+                                            'TRM already backpropagates through its whole last recursion'
+                                            if cfg['arch'] == 'trm' else 'for prop use --grad_iters'))
     cl = torch.channels_last if amp else torch.contiguous_format
     model = build(cfg)
     if stt is not None:
@@ -473,30 +483,42 @@ def evaluate(a):
     model.load_state_dict({k: v.float() for k, v in ck[use].items()})
     model = model.to(dev).eval()
     S, thr = a.segments or ck['S'], a.thr or ck['thr']
-    sweep = [int(v) for v in a.segments_sweep.split(',')] if a.segments_sweep else [S]
     m = ck['meta']
+    if (a.iters or a.iters_sweep) and ck['cfg']['arch'] != 'prop':
+        raise SystemExit('--iters / --iters_sweep apply only to --arch prop checkpoints')
+    seg_sweep = [int(v) for v in a.segments_sweep.split(',')] if a.segments_sweep else [S]
+    it_sweep = [int(v) for v in a.iters_sweep.split(',')] if a.iters_sweep else [a.iters or getattr(model, 'iters', None)]
     print(f"{m['arch'].upper()} {m['params']:,} params, trained {m['train_minutes']} min / {m['updates']} updates on "
-          f"{m['device']}; eval on {dev} with {use} weights, segments {sweep}, thr {thr}, carry {not a.no_carry}")
+          f"{m['device']}; eval on {dev} with {use} weights, segments {seg_sweep}, thr {thr}, carry {not a.no_carry}"
+          + (f", iterations {it_sweep}" if m['arch'] == 'prop' else ''))
     chunk = a.chunk_cells or (200_000 if amp else 30_000)
+
+    def key(S, k):                                            # results key: only the swept settings appear in it
+        parts = ([f'S={S}'] if a.segments_sweep else []) + ([f'it={k}'] if a.iters_sweep else [])
+        return ','.join(parts)
+
     out = {}
-    for S in sweep:
-        res = out.setdefault(str(S), {}) if a.segments_sweep else out
-        for spec in a.boards.split(','):
-            W, H, M = (int(v) for v in spec.lower().split('x'))
-            torch.manual_seed(a.seed)                         # same boards for every segments setting
-            r = play(model, W, H, M, a.games, a.minutes_per_board * 60, S, thr, dev, amp, chunk, not a.no_carry)
-            res[spec] = r
-            print(fmt(f'{W}x{H}/{M} S={S}', r), flush=True)
+    for S in seg_sweep:
+        for k in it_sweep:
+            if k is not None:
+                model.iters = k
+            res = out.setdefault(key(S, k), {}) if key(S, k) else out
+            for spec in a.boards.split(','):
+                W, H, M = (int(v) for v in spec.lower().split('x'))
+                torch.manual_seed(a.seed)                     # same boards for every setting
+                r = play(model, W, H, M, a.games, a.minutes_per_board * 60, S, thr, dev, amp, chunk, not a.no_carry)
+                res[spec] = r
+                print(fmt(f'{W}x{H}/{M}' + (f' {key(S, k)}' if key(S, k) else ''), r), flush=True)
     if a.save:
-        json.dump(dict(ckpt=a.ckpt, segments=sweep if a.segments_sweep else S, thr=thr, carry=not a.no_carry,
-                       results=out), open(a.save, 'w'), indent=2)
+        json.dump(dict(ckpt=a.ckpt, segments=seg_sweep if a.segments_sweep else S, thr=thr, carry=not a.no_carry,
+                       iters=it_sweep if a.iters_sweep else it_sweep[0], results=out), open(a.save, 'w'), indent=2)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
     t = sub.add_parser('train')
-    t.add_argument('--arch', choices=['hrm', 'trm'], required=True)
+    t.add_argument('--arch', choices=['hrm', 'trm', 'prop'], required=True)
     t.add_argument('--name', help='run name used for output files (default: the arch)')
     t.add_argument('--minutes', type=float, default=30, help='training budget (evaluation time not included)')
     t.add_argument('--updates', type=int, default=0, help='training budget in optimizer updates (overrides --minutes)')
@@ -512,6 +534,12 @@ def main():
     t.add_argument('--N', type=int, help='HRM high-level cycles per segment (default 2)')
     t.add_argument('--T', type=int, help='HRM low-level steps per cycle / TRM recursions per segment (default 2)')
     t.add_argument('--n', type=int, help='TRM latent updates per recursion (default 3; paper uses T=3, n=6)')
+    t.add_argument('--iters', type=int, help='prop: iterations of the shared block per segment at play time, and the '
+                                             'training maximum (default 30)')
+    t.add_argument('--iters_min', type=int, help='prop: training draws iterations uniformly from [iters_min, iters] '
+                                                 '(default 10)')
+    t.add_argument('--grad_iters', type=int, help='prop: backpropagate through only the last N iterations (default 0 = '
+                                                  'all)')
     t.add_argument('--segments', type=int, default=2, help='deep-supervision segments per move')
     t.add_argument('--warm_segments', type=int, default=0,
                    help='before the supervised segments of each move, run 0..K extra segments without gradients '
@@ -551,6 +579,8 @@ def main():
     e.add_argument('--no_carry', action='store_true', help='reset the latent state every move')
     e.add_argument('--save', help='write results JSON here')
     e.add_argument('--seed', type=int, default=0, help='board seed (each board size restarts from it)')
+    e.add_argument('--iters', type=int, help='prop: iterations of the shared block per segment (default: as trained)')
+    e.add_argument('--iters_sweep', help='prop: comma list of iterations to compare on identical boards, e.g. 5,10,30,60')
     a = ap.parse_args()
     train(a) if a.cmd == 'train' else evaluate(a)
 

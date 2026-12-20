@@ -7,7 +7,7 @@ Kaggle) have a single `%%writefile minesweeper_rm.py` cell; write_embedded() han
 import os
 
 CODE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))    # minesweeper_hrm_project/code
-SCRIPT_FILES = ['models_common.py', 'trm.py', 'minesweeper_rm.py']    # dependencies first
+SCRIPT_FILES = ['models_common.py', 'trm.py', 'prop.py', 'minesweeper_rm.py']    # dependencies first
 
 
 def script_sources():
