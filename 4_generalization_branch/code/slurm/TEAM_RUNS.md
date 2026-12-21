@@ -5,7 +5,7 @@ limit, so three teammates can run the rest at the same time. Background and reas
 
 | Who | Runs | Plan questions | GPUs | Time |
 |---|---|---|---|---|
-| Teammate 1 | the other 4 architecture arms | Q1, Q2 | 4 | about 8 h |
+| Teammate 1 | the other 4 architecture arms + the 2 no-recursion baselines | Q1, Q2 | 6 | about 8 h |
 | Teammate 2 | 5 boost strategies on the best HRM | Q3 | 5 | about 5 h, then about 1 h of evaluation |
 | Teammate 3 | zero-shot on unseen boards, then extra training on rectangles vs varied boards | Q4, Q5 | 1-2 at a time | about 4 h of training plus evaluation |
 
@@ -30,19 +30,22 @@ grep -c '"complete": true' minesweeper-smoke-*.log    # must print 2 (or more)
 Useful at any time: `squeue -u $USER` (R = running, PD = waiting; the last column says why),
 `scancel JOBID`, `tail -f FILE`.
 
-## Teammate 1: the other four architecture arms (Q1, Q2)
+## Teammate 1: the other four architecture arms and the no-recursion baselines (Q1, Q2)
 
 ```sh
 cd ~/minesweeper_masked
-bash code/slurm/arch_comparison.sh hrm_ms_ctl trm_ms2 trm_ms_ctl prop
+bash code/slurm/arch_comparison.sh hrm_ms_ctl trm_ms2 trm_ms_ctl prop ff ff_deep
 squeue -u $USER
 ```
 
-**Tell Samuel once all four show `R`.** He then cancels his own waiting copies of these four
+`ff` and `ff_deep` are feed-forward networks with no recursion (same parameters as HRM, and same depth as HRM,
+respectively): the control for "is recursion better?".
+
+**Tell Samuel once the first four show `R`.** He then cancels his own waiting copies of these four
 (`scancel 2094771 2094772 2094773 2094774`), so they don't run twice.
 
 After about 10 minutes, check that each one is training: `tail -3 runs/standard/log_hrm_ms_ctl.txt` (and the same
-for `trm_ms2`, `trm_ms_ctl`, `prop`). You should see the `upd` count rising and a finite `loss`. Each run trains for
+for `trm_ms2`, `trm_ms_ctl`, `prop`, `ff`, `ff_deep`). You should see the `upd` count rising and a finite `loss`. Each run trains for
 6 hours, then evaluates for about an hour. It's finished when its log ends with `done`.
 
 ## Teammate 2: what boosts the best model (Q3)

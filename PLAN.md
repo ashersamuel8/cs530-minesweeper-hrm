@@ -58,7 +58,7 @@ E1b. E1b's larger-board results also feed Q4.
 
 | Experiment | Arms | Code |
 |---|---|---|
-| E2a Recursion vs none | The recursive models vs a feed-forward network: no shared weights and no carried state | **not built yet** (see open decisions) |
+| E2a Recursion vs none | The recursive models vs a feed-forward network (no shared weights, no iteration, no memory between moves) at two sizes: 8 blocks (HRM medium's parameters, 1/6 of its compute) and 48 blocks (its depth of computation, about 6× the parameters) | `--arch ff --blocks 8` / `--blocks 48` |
 | E2b More thinking at play time | Models trained with deep recursion (`--full_grad --warm_segments K`), then `eval --segments_sweep 1,2,4,8,16`; prop with `eval --iters_sweep 5,10,30,60` | strategies 1 and 5 |
 | E2c A third kind of recursion | The propagation network `--arch prop` vs HRM and TRM | strategy 5 |
 
@@ -107,10 +107,10 @@ and CSP's results on every group.
 | Piece | Code | Results |
 |---|---|---|
 | HRM vs TRM, short runs | done | 30-minute runs only |
-| Deep recursion, multi-scale HRM/TRM, prop (strategies 1, 3, 4, 5) | done, smoke-tested | none |
+| Deep recursion, multi-scale HRM/TRM, prop (strategies 1, 3, 4, 5) | done, smoke-tested | architecture runs training on iLab |
 | On-policy recovery (strategy 2) | done | partly: the best model's 4090 continuation used 30% own games (that script version wasn't archived) |
 | Latent optimization, dreaming + search (strategies 6, 7) | done, smoke-tested | none |
-| Non-recursive baseline (E2a) | **not built** | none |
+| Non-recursive baseline (E2a) | done, smoke-tested | none |
 | Boards of any shape in the main code, varied-board trainer | done, tested | CSP baseline only |
 
 All code is on the `experiments` branch: [`3_code_and_results/code/`](3_code_and_results/code/) for the agent and
@@ -124,10 +124,6 @@ All code is on the `experiments` branch: [`3_code_and_results/code/`](3_code_and
 
 ## Open decisions
 
-- **The non-recursive baseline (E2a).** Matching parameters and matching compute pull apart. HRM medium has 8
-  distinct blocks but runs 48 block passes per move (24 per segment, 2 segments). A feed-forward net with the same
-  parameters, run once, does 1/6 of the compute.
-  Candidates: an 8-block net (matched parameters), and a deeper or wider one (matched compute). Reporting both is
-  the honest option.
-- **Training budget per run and which GPU** (Kaggle T4, RTX 4090, or the iLab cluster).
+- **Decided December 21:** architecture runs get 6 training hours each on iLab's RTX A4500s; Q3-Q5 start from the
+  current best HRM (HRM medium, 7.3 h) instead of waiting for the comparison's winner, to fit the deadline.
 - **Branches:** merge `experiments` into `main` and delete the merged strategy branches.

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""HRM/TRM/propagation-net training and evaluation on the frozen masked-board protocol.
+"""HRM/TRM/propagation-net/feed-forward training and evaluation on the frozen masked-board protocol.
 
-Models come from the main agent code (3_code_and_results/code, via agent_code.py): --arch hrm|trm|prop with the same
-architecture options as minesweeper_rm.py (deep recursion, multi-scale HRM/TRM, propagation-net iterations).
+Models come from the main agent code (3_code_and_results/code, via agent_code.py): --arch hrm|trm|prop|ff with the
+same architecture options as minesweeper_rm.py (deep recursion, multi-scale HRM/TRM, propagation-net iterations; ff is
+the feed-forward baseline without recursion).
 
 Training selects checkpoints on validation only. A separate registration is required for held-out evaluation.
 
@@ -116,9 +117,9 @@ def play_records(model,configs,games,device,segments=2,threshold=.002,batch_size
 
 
 BASE = dict(hrm=dict(d=192,blocks=4,N=2,T=2,n=None), trm=dict(d=384,blocks=2,N=None,T=2,n=3),
-            prop=dict(d=128,blocks=1,N=None,T=None,n=None))
+            prop=dict(d=128,blocks=1,N=None,T=None,n=None), ff=dict(d=192,blocks=8,N=None,T=None,n=None))
 ARCH_OPTS = dict(hrm=("N","T","full_grad","h_scale","head_reads_l"), trm=("T","n","z_scale","y_input"),
-                 prop=("iters","iters_min","grad_iters"))
+                 prop=("iters","iters_min","grad_iters"), ff=())
 SHAPE_OPTS = ("d","blocks","N","T","n","h_scale","head_reads_l","z_scale","y_input","iters","iters_min","grad_iters")
 
 
@@ -400,9 +401,10 @@ def main():
     sub=ap.add_subparsers(dest="command",required=True)
     t=sub.add_parser("train")
     t.add_argument("--release",required=True); t.add_argument("--out",required=True)
-    t.add_argument("--arch",choices=["hrm","trm","prop"],help="default hrm (or the --init checkpoint's)")
-    t.add_argument("--d",type=int,help="channels (default hrm 192, trm 384, prop 128)")
-    t.add_argument("--blocks",type=int,help="blocks per module (default hrm 4, trm 2, prop 1)")
+    t.add_argument("--arch",choices=["hrm","trm","prop","ff"],help="default hrm (or the --init checkpoint's); ff = "
+                                                                    "feed-forward baseline (no recursion)")
+    t.add_argument("--d",type=int,help="channels (default hrm 192, trm 384, prop 128, ff 192)")
+    t.add_argument("--blocks",type=int,help="blocks per module (default hrm 4, trm 2, prop 1, ff 8)")
     t.add_argument("--N",type=int,help="HRM high-level cycles per segment (default 2)")
     t.add_argument("--T",type=int,help="HRM low-level steps per cycle / TRM recursions per segment (default 2)")
     t.add_argument("--n",type=int,help="TRM latent updates per recursion (default 3)")

@@ -20,7 +20,7 @@ def package(out):
                 files.append(path)
     files.append(ROOT/"third_party/PGMS-CSPStrategy.tar.gz")
     agent=ROOT.parent/"3_code_and_results"/"code"         # the main agent code, imported via code/agent_code.py
-    agent_files=[agent/n for n in ("minesweeper_rm.py","models_common.py","trm.py","prop.py")]
+    agent_files=[agent/n for n in ("minesweeper_rm.py","models_common.py","trm.py","prop.py","ff.py")]
     with tarfile.open(out,"w:gz") as archive:
         for path in sorted(files):
             archive.add(path,arcname=str(Path("minesweeper_masked")/path.relative_to(ROOT)),recursive=False)

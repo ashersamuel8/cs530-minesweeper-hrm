@@ -53,8 +53,12 @@ each imagined next position and the critic scores it; the cell with the best (1 
 No solver anywhere: dreams, values and choices all come from the network. Every eval also reports how many losses
 came from a forced guess.
 
-Files: this script (environment, HRM, training, evaluation, CLI), models_common.py (shared blocks), trm.py (TRM) and
-prop.py (propagation network). Keep the four files in the same folder.
+Feed-forward baseline (ff.py): --arch ff stacks distinct blocks applied once, with no recursion and no memory between
+moves: the non-recursive control for "is recursion better?". --blocks 8 matches HRM medium's parameters, --blocks 48
+its depth of computation.
+
+Files: this script (environment, HRM, training, evaluation, CLI), models_common.py (shared blocks), trm.py (TRM),
+prop.py (propagation network) and ff.py (feed-forward baseline). Keep the five files in the same folder.
 """
 import argparse, contextlib, copy, json, math, os, time
 import torch, torch.nn as nn, torch.nn.functional as F
@@ -62,6 +66,7 @@ import torch, torch.nn as nn, torch.nn.functional as F
 from models_common import Core, Reasoner, down, down_mask, input_mask, up
 from trm import TRM
 from prop import Prop
+from ff import FF
 
 
 # ============================================================================ environment (batched, any device)
@@ -445,11 +450,14 @@ DEFAULTS = {'hrm': dict(d=384, blocks=4, N=2, T=2, n=None, h_scale=1, head_reads
                         **_NO_MS_TRM),  # ~22.5M params
             'trm': dict(d=736, blocks=2, N=None, T=2, n=3, z_scale=1, y_input=None, **_NO_PROP,
                         **_NO_MS_HRM),  # ~20.6M params
+            'ff': dict(d=192, blocks=8, N=None, T=None, n=None, **_NO_PROP, **_NO_MS_HRM, **_NO_MS_TRM),  # ~5.7M
             'prop': dict(d=128, blocks=1, N=None, T=None, n=None, iters=30, iters_min=10, grad_iters=0,
                          **_NO_MS_HRM, **_NO_MS_TRM)}  # ~0.34M
 
 
 def build(cfg):
+    if cfg['arch'] == 'ff':
+        return FF(cfg['cin'], cfg['d'], cfg['blocks'])
     if cfg['arch'] == 'prop':
         return Prop(cfg['cin'], cfg['d'], cfg['blocks'], cfg['iters'], cfg['iters_min'], cfg['grad_iters'])
     if cfg['arch'] == 'hrm':
@@ -696,7 +704,8 @@ def train(a):
     elif a.full_grad:
         log('note: --full_grad ignored: ' + ('resuming keeps the saved settings' if stt is not None else
                                             'TRM already backpropagates through its whole last recursion'
-                                            if cfg['arch'] == 'trm' else 'for prop use --grad_iters'))
+                                            if cfg['arch'] == 'trm' else 'for prop use --grad_iters'
+                                            if cfg['arch'] == 'prop' else 'the feed-forward net has no recursion'))
     if stt is None and a.dream_weight > 0 and cfg['cin'] == 12:   # dreaming needs the two hypothesis channels
         cfg = dict(cfg, cin=14)
     cin = cfg['cin']
@@ -971,7 +980,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
     t = sub.add_parser('train')
-    t.add_argument('--arch', choices=['hrm', 'trm', 'prop'], required=True)
+    t.add_argument('--arch', choices=['hrm', 'trm', 'prop', 'ff'], required=True,
+                   help='ff = feed-forward baseline: no recursion, no shared weights, no memory between moves')
     t.add_argument('--name', help='run name used for output files (default: the arch)')
     t.add_argument('--minutes', type=float, default=30, help='training budget (evaluation time not included)')
     t.add_argument('--updates', type=int, default=0, help='training budget in optimizer updates (overrides --minutes)')
