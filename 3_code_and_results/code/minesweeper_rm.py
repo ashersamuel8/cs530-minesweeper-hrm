@@ -25,6 +25,9 @@ On-policy recovery (strategy 2): with --p_agent 0.7 --recover, most training gam
 continue past its mistakes, which get extra loss weight (--mistake_weight). Supervised first, then the agent's own
 games, as in AlphaGo; continuing from mistakes follows DAgger. Fine-tune an existing checkpoint with --init.
 
+Multi-scale HRM (strategy 3): --h_scale 2 runs the H module on a 2x coarser grid, so H carries long-range constraints
+and L does local deductions. It changes the architecture, so it trains from scratch (no --init from older checkpoints).
+
 Propagation network (strategy 5, prop.py): --arch prop applies one small shared block many times (--iters, trained on
 a random count from --iters_min), re-injecting the input every iteration, as in Value Iteration Networks / recurrent
 "deep thinking" nets. A third form of recursion to compare with HRM and TRM. Measure with eval --iters_sweep 5,10,30,60.
@@ -32,8 +35,8 @@ a random count from --iters_min), re-injecting the input every iteration, as in 
 Decision-time latent optimization (strategy 6; "reasoning as optimization", after CompressARC / energy-based models /
 MPC in latent space): the game rules define an energy on the predicted mine probabilities (clue sums around revealed
 cells, total mine count; no solver). eval --opt_steps K runs K gradient steps on an additive offset to the answer
-state (state[0]) per move to lower that energy before the policy acts (--opt_lr, --opt_beta = step size and offset
-penalty); the offset is never carried to the next move. train --consistency_weight w adds w * energy to the per-segment
+state (what the head reads: state[0], or zL + up(zH) for a multi-scale HRM) per move to lower that energy before the
+policy acts (--opt_lr, --opt_beta = step size and offset penalty); the offset is never carried to the next move. train --consistency_weight w adds w * energy to the per-segment
 BCE loss so the network itself learns to respect the rules. Both are off by default.
 
 Files: this script (environment, HRM, training, evaluation, CLI), models_common.py (shared blocks), trm.py (TRM) and
@@ -128,10 +131,11 @@ def rule_energy(p, rev, counts, M, w_clue=1.0, w_global=1.0):
 
 
 def refine(model, state0, rev, counts, M, steps, lr=0.01, beta=0.1, w_clue=1.0, w_global=1.0):
-    """Decision-time optimization in latent space: find an additive offset delta on the answer state state0[0] that
-    lowers rule_energy(sigmoid(head(state0[0] + delta))) + beta * mean(delta^2), and return the refined logits (B,H,W).
+    """Decision-time optimization in latent space: find an additive offset delta on the answer state model.readout(state0) that
+    lowers rule_energy(sigmoid(head(readout + delta))) + beta * mean(delta^2), and return the refined logits (B,H,W).
 
-    Works for every backbone whose logits are head(state[0]) (HRM zH, TRM y, propagation net). Only delta gets
+    Works for every backbone, since logits = head(model.readout(state)) (HRM zH, or zL + up(zH) when the head reads L;
+    TRM y; propagation net z). Only delta gets
     gradients (torch.autograd.grad w.r.t. delta): model weights never change and no .grad is accumulated on them.
     Runs in float32 with autocast off, also inside play()'s @torch.no_grad() fp16 evaluation.
     The refined offset is NOT returned as state: the latent state carried to the next move stays the network's own,
@@ -145,11 +149,11 @@ def refine(model, state0, rev, counts, M, steps, lr=0.01, beta=0.1, w_clue=1.0, 
     lr is halved; the logits returned are each board's best iterate, so the objective never ends above its start.
     """
     if steps <= 0:
-        return model.head(state0[0]).squeeze(1).float()
+        return model.head(model.readout(state0)).squeeze(1).float()
     dev = state0[0].device
     no_amp = torch.autocast('cuda', enabled=False) if dev.type == 'cuda' else contextlib.nullcontext()  # torch 2.2
     with torch.enable_grad(), no_amp:                         # has no autocast for 'mps', so only touch it on CUDA
-        z = state0[0].detach().float()
+        z = model.readout(state0).detach().float()
         B = z.shape[0]
         delta = torch.zeros_like(z, requires_grad=True)
         m, v = torch.zeros_like(z), torch.zeros_like(z)
@@ -190,39 +194,68 @@ class HRM(Core):
     """state = (zH, zL). Per segment: N cycles x (T L-steps, then 1 H-step).
 
     Gradient: by default only through the last L and H step (HRM's one-step approximation, which assumes the recurrence
-    has settled). With full_grad, through the whole last cycle (all T L-steps and the H-step), as TRM does."""
+    has settled). With full_grad, through the whole last cycle (all T L-steps and the H-step), as TRM does.
 
-    def __init__(s, cin=12, d=384, blocks=4, N=2, T=2, full_grad=False):
+    h_scale > 1 makes the hierarchy spatial as well as temporal (multi-scale HRM, after Value Iteration Networks and
+    Cognitive Mapping): zH lives on a grid h_scale times coarser, so each H-step spreads information h_scale times
+    further across the board; L works at full resolution on the upsampled zH. The head then reads zL + up(zH), since a
+    coarse zH alone can't give per-cell answers. h_scale = 1 is the original HRM, unchanged.
+
+    head_reads_l (default: on exactly when h_scale > 1) selects that zL + up(zH) head. head_reads_l=1 at h_scale=1 is
+    the control for a multi-scale run: same head, only the scale of H differs."""
+
+    def __init__(s, cin=12, d=384, blocks=4, N=2, T=2, full_grad=False, h_scale=1, head_reads_l=None):
         super().__init__(cin, d)
-        s.N, s.T, s.full_grad = N, T, full_grad
+        s.N, s.T, s.full_grad, s.hs = N, T, full_grad, h_scale
+        s.head_reads_l = h_scale > 1 if head_reads_l is None else bool(head_reads_l)
+        if h_scale > 1 and not s.head_reads_l:
+            raise ValueError('h_scale > 1 needs head_reads_l: a coarse zH alone has no per-cell output')
         s.H, s.L = Reasoner(d, blocks), Reasoner(d, blocks)
+
+    def init_state(s, B, H, W):
+        zH, zL = super().init_state(B, -(-H // s.hs), -(-W // s.hs))[0], super().init_state(B, H, W)[1]
+        return [zH, zL]
+
+    def down(s, z):                                           # full -> coarse grid (mean over hs x hs patches)
+        return z if s.hs == 1 else F.avg_pool2d(z, s.hs, ceil_mode=True)
+
+    def up(s, z, H, W):                                       # coarse -> full grid (copy each patch value)
+        return z if s.hs == 1 else z.repeat_interleave(s.hs, 2).repeat_interleave(s.hs, 3)[:, :, :H, :W]
 
     def segment(s, state, x):
         zH, zL = state
+        H, W = x.shape[-2:]
         xe = s.embed(x)
         k = s.T if s.full_grad else 1                           # L-steps of the last cycle that get gradients
         with torch.no_grad():
             for i in range(s.N * s.T - k):
-                zL = s.L(zL, zH + xe)
+                zL = s.L(zL, s.up(zH, H, W) + xe)
                 if (i + 1) % s.T == 0:
-                    zH = s.H(zH, zL)
+                    zH = s.H(zH, s.down(zL))
         for _ in range(k):
-            zL = s.L(zL, zH + xe)
-        zH = s.H(zH, zL)
-        return [zH, zL], s.head(zH).squeeze(1)
+            zL = s.L(zL, s.up(zH, H, W) + xe)
+        zH = s.H(zH, s.down(zL))
+        return [zH, zL], s.head(s.readout([zH, zL])).squeeze(1)
+
+    def readout(s, state):
+        zH, zL = state
+        return zL + s.up(zH, *zL.shape[-2:]) if s.head_reads_l else zH
 
 
 _NO_PROP = dict(iters=None, iters_min=None, grad_iters=None)
-DEFAULTS = {'hrm': dict(d=384, blocks=4, N=2, T=2, n=None, **_NO_PROP),   # ~22.5M params
-            'trm': dict(d=736, blocks=2, N=None, T=2, n=3, **_NO_PROP),  # ~20.6M params
-            'prop': dict(d=128, blocks=1, N=None, T=None, n=None, iters=30, iters_min=10, grad_iters=0)}  # ~0.34M
+_NO_MS = dict(h_scale=None, head_reads_l=None)
+DEFAULTS = {'hrm': dict(d=384, blocks=4, N=2, T=2, n=None, h_scale=1, head_reads_l=None, **_NO_PROP),  # ~22.5M params
+            'trm': dict(d=736, blocks=2, N=None, T=2, n=3, **_NO_PROP, **_NO_MS),  # ~20.6M params
+            'prop': dict(d=128, blocks=1, N=None, T=None, n=None, iters=30, iters_min=10, grad_iters=0,
+                         **_NO_MS)}  # ~0.34M
 
 
 def build(cfg):
     if cfg['arch'] == 'prop':
         return Prop(cfg['cin'], cfg['d'], cfg['blocks'], cfg['iters'], cfg['iters_min'], cfg['grad_iters'])
     if cfg['arch'] == 'hrm':
-        return HRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['N'], cfg['T'], cfg.get('full_grad', False))
+        return HRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['N'], cfg['T'], cfg.get('full_grad', False),
+                   cfg.get('h_scale') or 1, cfg.get('head_reads_l'))
     return TRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['T'], cfg['n'])
 
 
@@ -399,6 +432,10 @@ def train(a):
         cfg, prev = stt['cfg'], stt['prev']
     elif ck0 is not None:
         cfg = ck0['cfg']
+        if cfg['arch'] == 'hrm' and a.h_scale is not None and a.h_scale != (cfg.get('h_scale') or 1):
+            raise SystemExit(f"--h_scale {a.h_scale} changes the architecture of {a.init}; train it from scratch")
+        if cfg['arch'] == 'hrm' and a.head_reads_l is not None:   # adds no weights, so it can change when warm-starting
+            cfg = dict(cfg, head_reads_l=a.head_reads_l)
         prev = dict(updates=ck0['meta']['updates'], minutes=ck0['meta']['train_minutes'], init=a.init,
                     rate=ck0['meta']['updates'] / max(ck0['meta']['train_minutes'], 1e-9))   # updates/min, first phase
     else:
@@ -647,6 +684,8 @@ def main():
     t.add_argument('--blocks', type=int, help='blocks per module (default hrm 4 per H and L, trm 2)')
     t.add_argument('--N', type=int, help='HRM high-level cycles per segment (default 2)')
     t.add_argument('--T', type=int, help='HRM low-level steps per cycle / TRM recursions per segment (default 2)')
+    t.add_argument('--h_scale', type=int, help='HRM: run the H module on a grid this many times coarser '
+                                                 '(multi-scale HRM; default 1 = original). Train from scratch')
     t.add_argument('--n', type=int, help='TRM latent updates per recursion (default 3; paper uses T=3, n=6)')
     t.add_argument('--iters', type=int, help='prop: iterations of the shared block per segment at play time, and the '
                                              'training maximum (default 30)')
@@ -663,6 +702,9 @@ def main():
     t.add_argument('--lr', type=float, default=3e-4)
     t.add_argument('--warmup', type=int, default=200)
     t.add_argument('--ema', type=float, default=0.999)
+    t.add_argument('--head_reads_l', type=int, choices=[0, 1],
+                   help='HRM: head reads zL + up(zH) instead of zH (default: 1 when --h_scale > 1, else 0); use '
+                        '--h_scale 1 --head_reads_l 1 as the control for a multi-scale run')
     t.add_argument('--batch_scale', type=float, default=1.0, help='multiply the boards per batch (lower if OOM)')
     t.add_argument('--p_agent', type=float, default=0.0,
                    help='fraction of training games driven by the agent itself (on-policy); 0 = oracle only, which '

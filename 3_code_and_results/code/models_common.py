@@ -58,3 +58,7 @@ class Core(nn.Module):
 
     def init_state(s, B, H, W):
         return [s.init_a.expand(B, -1, H, W).clone(), s.init_b.expand(B, -1, H, W).clone()]
+
+    def readout(s, state):
+        """The full-resolution tensor the head reads: logits = head(readout(state)). state[0] unless overridden."""
+        return state[0]
