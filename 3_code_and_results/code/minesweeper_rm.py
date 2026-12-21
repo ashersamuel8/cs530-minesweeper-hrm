@@ -769,7 +769,8 @@ def train(a):
             log(f"t {t_train / 60:6.2f}m  it {it:6d}  upd {upd:6d}  lr {lr:.2e}  loss {loss_ema:.4f}  "
                 + (f"energy {energy_ema:.4f}  " if energy_ema is not None else '')
                 + (f"dream {dream_ema:.4f}  " if dream_ema is not None else '')
-                + (f"value {value_ema:.4f} (buffer {replay.n})  " if replay is not None else '') +
+                + ('' if replay is None else f"value {value_ema:.4f} (buffer {replay.n})  " if value_ema is not None
+                   else f"value - (buffer {replay.n}, training starts at {a.value_batch})  ") +
                 f"{it / max(t_train, 1e-9):.2f} it/s  ({100 * progress():.1f}% of budget){agent}")
         if (upd if by_upd else t_train) >= next_eval and progress() < 1.0:   # learning-curve point (not training time)
             torch.backends.cudnn.benchmark = False             # live weights: EMA lag would penalise the slower model
