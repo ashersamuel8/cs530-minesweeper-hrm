@@ -29,4 +29,5 @@ main agent code in `../3_code_and_results/code/`, which also has all the later s
 | `code/tools/bench_*.py`, `build_*notebook.py`, `run_*_test.py` | newer versions in `../3_code_and_results/code/tools/` |
 
 The masked-training smoke checkpoints in `results/09_*` were made with the old copy; their weights load unchanged.
-`dist/minesweeper_masked_ilab.tar.gz` predates this change; rebuild it with `code/tools/package_masked.py`.
+`dist/minesweeper_masked_ilab.tar.gz` (git-ignored) was rebuilt with `code/tools/package_masked.py` after this change and
+bundles the main agent code in `agent_code/`; the Nov 20 build is kept beside it as `*_old-2026-11-20.tar.gz`.
