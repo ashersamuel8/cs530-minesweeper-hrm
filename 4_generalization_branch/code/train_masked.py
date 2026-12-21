@@ -1,8 +1,15 @@
 #!/usr/bin/env python3
-"""Fresh HRM/TRM supervised baseline on frozen masked-board protocol.
+"""HRM/TRM/propagation-net training and evaluation on the frozen masked-board protocol.
 
-Training selects checkpoints on validation only. No legacy --init checkpoints
-are accepted. A separate registration is required for held-out evaluation.
+Models come from the main agent code (3_code_and_results/code, via agent_code.py): --arch hrm|trm|prop with the same
+architecture options as minesweeper_rm.py (deep recursion, multi-scale HRM/TRM, propagation-net iterations).
+
+Training selects checkpoints on validation only. A separate registration is required for held-out evaluation.
+
+Warm starts and rectangle-trained models (--init, and eval/register of a minesweeper_rm.py checkpoint) are allowed
+for the generalization experiments, but are labelled protocol_conforming=false in every record they produce:
+the rectangular training boards include ~20.5% mine densities, inside the held-out 19-21% band, so such a model can
+never support a claim that that density was unseen (PROTOCOL.md). Fresh runs stay conforming.
 """
 import argparse
 import collections
@@ -19,13 +26,15 @@ import time
 import torch
 
 import agent_code  # puts the main agent code (3_code_and_results/code) on sys.path
-from minesweeper_rm import build, autocast, make_scaler, encode, policy_clicks, flood
+from minesweeper_rm import build, autocast, make_scaler, enc, policy_clicks, flood
 from masked_minesweeper import Pool, pack, masked_loss, won
 from random_boards.generator import load_manifest
 from random_boards.protocol import TrainingSampler, verify_seal, sha
 from random_boards.benchmark import summarize, mask_interval
 
 FORMAT = "masked-hrm-trm-v1"
+RECT_REASON = ("trained on rectangular boards whose mine densities include ~20.5%, inside the held-out 19-21% band; "
+               "a nonconforming baseline (PROTOCOL.md)")
 
 
 def atomic_save(value,path):
@@ -77,7 +86,8 @@ def play_records(model,configs,games,device,segments=2,threshold=.002,batch_size
             if not len(idx):
                 break
             mask,rev,mi,counts = b["mask"][idx],b["rev"][idx],b["mines"][idx],b["counts"][idx]
-            x = encode(rev,counts,b["totals"][idx],mask)
+            x = enc(model.embed.in_channels,rev,counts,b["totals"][idx],None,mask)   # + zero hypothesis channels
+                                                                                         # for a dreaming model
             st = [z[idx] for z in states]
             with autocast(device.startswith("cuda")):
                 for _ in range(segments):
@@ -105,9 +115,58 @@ def play_records(model,configs,games,device,segments=2,threshold=.002,batch_size
     return rows
 
 
-def model_cfg(arch,d=None,blocks=None):
-    return dict(arch=arch,cin=12,d=d or (192 if arch=="hrm" else 384),blocks=blocks or (4 if arch=="hrm" else 2),
-                N=2 if arch=="hrm" else None,T=2,n=3 if arch=="trm" else None)
+BASE = dict(hrm=dict(d=192,blocks=4,N=2,T=2,n=None), trm=dict(d=384,blocks=2,N=None,T=2,n=3),
+            prop=dict(d=128,blocks=1,N=None,T=None,n=None))
+ARCH_OPTS = dict(hrm=("N","T","full_grad","h_scale","head_reads_l"), trm=("T","n","z_scale","y_input"),
+                 prop=("iters","iters_min","grad_iters"))
+SHAPE_OPTS = ("d","blocks","N","T","n","h_scale","head_reads_l","z_scale","y_input","iters","iters_min","grad_iters")
+
+
+def given(a,name):
+    v = getattr(a,name,None)
+    return v is not None and v is not False                   # an explicit 0 counts (0 == False in Python)
+
+
+def model_cfg(a):
+    """Architecture config from the command line. Plain HRM/TRM keep the original keys, so older runs still resume."""
+    arch = a.arch or "hrm"
+    for name in SHAPE_OPTS+("full_grad",):
+        if given(a,name) and name not in ARCH_OPTS[arch]+("d","blocks"):
+            raise ValueError(f"--{name.replace('_','-')} does not apply to --arch {arch}")
+    base = BASE[arch]
+    cfg = dict(arch=arch,cin=12,d=a.d or base["d"],blocks=a.blocks or base["blocks"],
+               N=a.N or base["N"],T=a.T or base["T"],n=a.n or base["n"])
+    if arch=="prop":
+        cfg.update(iters=a.iters or 30,iters_min=a.iters_min or 10,grad_iters=a.grad_iters or 0)
+    for name in ("full_grad","h_scale","head_reads_l","z_scale","y_input"):
+        if given(a,name):
+            cfg[name] = getattr(a,name)
+    build(cfg)                                                # reject invalid combinations before anything runs
+    return cfg
+
+
+def read_checkpoint(path,weights=None):
+    """A masked-training best.pt or a minesweeper_rm.py (rectangle-trained) checkpoint ->
+    (cfg, float weights, info). info says what it is and whether it conforms to the protocol."""
+    ck = torch.load(path,map_location="cpu",weights_only=True)
+    if ck.get("format")==FORMAT:
+        if "weights" not in ck:
+            raise ValueError("use a masked-training best.pt checkpoint, not a resume checkpoint")
+        if weights:
+            raise ValueError("--init-weights applies only to minesweeper_rm.py checkpoints")
+        init = ck["settings"].get("init")
+        conf = init is None or init["protocol_conforming"]
+        info = dict(kind="masked",protocol_conforming=conf,
+                    nonconforming_reason=None if conf else "warm-started from: "+init["nonconforming_reason"],
+                    release_hash=ck["settings"]["release_hash"],segments=ck["settings"]["segments"],
+                    threshold=ck["settings"]["threshold"],step=ck["step"])
+        return ck["cfg"],{k:v.float() for k,v in ck["weights"].items()},info
+    if "cfg" in ck and ("ema" in ck or "raw" in ck):
+        use = weights or ck.get("use","ema")
+        info = dict(kind="rectangle",protocol_conforming=False,nonconforming_reason=RECT_REASON,release_hash=None,
+                    segments=ck["S"],threshold=ck["thr"],step=ck["meta"]["updates"],weights=use)
+        return ck["cfg"],{k:v.float() for k,v in ck[use].items()},info
+    raise ValueError(f"{path}: neither a masked-training best.pt nor a minesweeper_rm.py checkpoint")
 
 
 def train(a):
@@ -124,12 +183,30 @@ def train(a):
     torch.set_num_threads(a.threads)
     torch.manual_seed(a.seed)
     random.seed(a.seed)
-    cfg = model_cfg(a.arch,a.d,a.blocks)
+    init = None
+    if a.init_weights and not a.init:
+        raise ValueError("--init-weights needs --init")
+    if a.init:                                                # warm start: the architecture is the checkpoint's
+        bad = [n for n in SHAPE_OPTS if given(a,n)] + (["arch"] if a.arch else [])
+        if bad:
+            raise ValueError("--init takes the architecture from the checkpoint; drop "
+                             + ", ".join("--"+n.replace("_","-") for n in bad))
+        cfg,init_weights,info = read_checkpoint(a.init,a.init_weights)
+        cfg = dict(cfg,full_grad=True) if a.full_grad and cfg["arch"]=="hrm" else cfg   # a training choice
+        if a.full_grad and cfg["arch"]!="hrm":
+            raise ValueError("--full-grad applies only to HRM")
+        init = dict(checkpoint=Path(a.init).name,checkpoint_hash=sha(a.init),kind=info["kind"],
+                    weights=info.get("weights"),protocol_conforming=info["protocol_conforming"],
+                    nonconforming_reason=info["nonconforming_reason"])
+    else:
+        cfg = model_cfg(a)
     settings = dict(cfg=cfg,updates=a.updates,batch_size=a.batch_size,segments=a.segments,lr=a.lr,
                     ema=a.ema,seed=a.seed,p_agent=a.p_agent,max_moves=a.max_moves,
                     threshold=a.threshold,validate_every=a.validate_every,validation_games=a.validation_games,
                     save_every=a.save_every,threads=a.threads,
                     release_hash=sha(Path(a.release)/"release.json"),format=FORMAT)
+    if init:                                                  # only then, so fresh runs keep their old settings
+        settings["init"] = init
     out = Path(a.out); out.mkdir(parents=True,exist_ok=True)
     latest = out/"latest.pt"
     previous = torch.load(latest,map_location="cpu",weights_only=True) if a.resume and latest.exists() else None
@@ -137,7 +214,10 @@ def train(a):
         raise FileExistsError("run exists; pass --resume or choose a new output directory")
     if previous and previous["settings"] != settings:
         raise ValueError("resume settings/release do not match; budgets cannot be silently changed")
-    model = build(cfg).to(device)
+    model = build(cfg)
+    if init and not previous:
+        model.load_state_dict(init_weights)
+    model = model.to(device)
     ema = copy.deepcopy(model).requires_grad_(False)
     opt = torch.optim.AdamW(model.parameters(),lr=a.lr,betas=(.9,.95),weight_decay=.01)
     scaler = make_scaler(device.startswith("cuda"))
@@ -155,7 +235,9 @@ def train(a):
         step,best_score,history = previous["step"],previous["best_score"],previous["history"]
     _,vconfigs,vgames = load_manifest(Path(a.release)/"validation")
     vgames = selection(vconfigs,vgames,a.validation_games)
-    provenance = dict(settings=settings,device=device,torch=torch.__version__,
+    conforming = init is None or init["protocol_conforming"]
+    provenance = dict(settings=settings,protocol_conforming=conforming,
+                      nonconforming_reason=None if conforming else init["nonconforming_reason"],device=device,torch=torch.__version__,
                       gpu=torch.cuda.get_device_name(0) if device.startswith("cuda") else None,
                       parameters=sum(p.numel() for p in model.parameters()),
                       validation_ids=[g["id"] for g in vgames],
@@ -204,7 +286,8 @@ def train(a):
     loss_value = None
     while step<a.updates and not stopped[0]:
         pool.advance(a.threshold)
-        x,mask = pool.observations(),pool.board["mask"][:,None]
+        b = pool.board
+        x,mask = enc(cfg["cin"],b["rev"],b["counts"],b["totals"],None,b["mask"]),b["mask"][:,None]
         st = pool.state
         for _ in range(min(a.segments,a.updates-step)):
             lr = a.lr*min(1.,(step+1)/max(1,min(200,a.updates//10)))*(.1+.45*(1+math.cos(math.pi*step/a.updates)))
@@ -244,25 +327,30 @@ def train(a):
     print(json.dumps(summary),flush=True)
 
 
-def load_model(path,device):
-    ck = torch.load(path,map_location="cpu",weights_only=True)
-    if ck.get("format") != FORMAT or "weights" not in ck:
-        raise ValueError("use a masked-training best.pt checkpoint, not a historical or resume checkpoint")
-    model = build(ck["cfg"]).to(device)
-    model.load_state_dict(ck["weights"])
-    return model,ck
+def load_model(path,device,weights=None):
+    """A masked-training best.pt, or a minesweeper_rm.py checkpoint (rectangle-trained; nonconforming)."""
+    cfg,sd,info = read_checkpoint(path,weights)
+    model = build(cfg)
+    model.load_state_dict(sd)
+    return model.to(device),info
+
+
+def check_release(info,release):
+    if info["kind"]=="masked" and info["release_hash"] != sha(Path(release)/"release.json"):
+        raise ValueError("checkpoint/release mismatch")
 
 
 def register(a):
     verify_seal(a.release)
-    _,ck = load_model(a.ckpt,"cpu")
-    if ck["settings"]["release_hash"] != sha(Path(a.release)/"release.json"):
-        raise ValueError("checkpoint/release mismatch")
+    _,info = load_model(a.ckpt,"cpu",a.weights)
+    check_release(info,a.release)
     record = dict(format=FORMAT,checkpoint_hash=sha(a.ckpt),release_hash=sha(Path(a.release)/"release.json"),
-                  segments=a.segments or ck["settings"]["segments"],
-                  threshold=ck["settings"]["threshold"] if a.threshold is None else a.threshold,
+                  segments=a.segments or info["segments"],
+                  threshold=info["threshold"] if a.threshold is None else a.threshold,
                   batch_size=a.batch_size,device=a.device,
-                  precision="cuda-fp16" if a.device.startswith("cuda") else "cpu-fp32",step=ck["step"],
+                  precision="cuda-fp16" if a.device.startswith("cuda") else "cpu-fp32",step=info["step"],
+                  checkpoint_kind=info["kind"],weights=info.get("weights"),
+                  protocol_conforming=info["protocol_conforming"],nonconforming_reason=info["nonconforming_reason"],
                   selection="validation only",note=a.note)
     with Path(a.out).open("x") as f:
         json.dump(record,f,indent=2)
@@ -272,18 +360,18 @@ def evaluate(a):
     verify_seal(a.release)
     device=a.device or ("cuda" if torch.cuda.is_available() else "cpu")
     torch.set_num_threads(a.threads)
-    model,ck=load_model(a.ckpt,device)
-    if ck["settings"]["release_hash"] != sha(Path(a.release)/"release.json"):
-        raise ValueError("checkpoint/release mismatch")
-    segments=a.segments or ck["settings"]["segments"]
-    threshold=ck["settings"]["threshold"] if a.threshold is None else a.threshold
+    model,info=load_model(a.ckpt,device,a.weights)
+    check_release(info,a.release)
+    segments=a.segments or info["segments"]
+    threshold=info["threshold"] if a.threshold is None else a.threshold
     if a.split=="test":
         if not a.registration or a.games:
             raise ValueError("held-out evaluation requires --registration and all games (--games 0)")
         r=json.loads(Path(a.registration).read_text())
         for key,expected in dict(format=FORMAT,checkpoint_hash=sha(a.ckpt),release_hash=sha(Path(a.release)/"release.json"),
                                  segments=segments,threshold=threshold,batch_size=a.batch_size,device=device,
-                                 precision="cuda-fp16" if device.startswith("cuda") else "cpu-fp32").items():
+                                 precision="cuda-fp16" if device.startswith("cuda") else "cpu-fp32",
+                                 weights=info.get("weights")).items():
             if r.get(key)!=expected:
                 raise ValueError(f"registration mismatch: {key}")
     out=Path(a.out); out.mkdir(parents=True,exist_ok=False)
@@ -299,6 +387,8 @@ def evaluate(a):
     for key,values in groups.items():
         suites[key]["mask_bootstrap_ci95"]=mask_interval(values,configs)
     result=dict(split=a.split,checkpoint_hash=sha(a.ckpt),release_hash=sha(Path(a.release)/"release.json"),
+                checkpoint_kind=info["kind"],protocol_conforming=info["protocol_conforming"],
+                nonconforming_reason=info["nonconforming_reason"],
                 settings=dict(segments=segments,threshold=threshold,batch_size=a.batch_size,device=device),
                 overall=overall,suites=suites,timing="Batched amortized wall time per game; not single-game latency")
     (out/"summary.json").write_text(json.dumps(result,indent=2)+"\n")
@@ -310,8 +400,27 @@ def main():
     sub=ap.add_subparsers(dest="command",required=True)
     t=sub.add_parser("train")
     t.add_argument("--release",required=True); t.add_argument("--out",required=True)
-    t.add_argument("--arch",choices=["hrm","trm"],default="hrm")
-    t.add_argument("--d",type=int); t.add_argument("--blocks",type=int)
+    t.add_argument("--arch",choices=["hrm","trm","prop"],help="default hrm (or the --init checkpoint's)")
+    t.add_argument("--d",type=int,help="channels (default hrm 192, trm 384, prop 128)")
+    t.add_argument("--blocks",type=int,help="blocks per module (default hrm 4, trm 2, prop 1)")
+    t.add_argument("--N",type=int,help="HRM high-level cycles per segment (default 2)")
+    t.add_argument("--T",type=int,help="HRM low-level steps per cycle / TRM recursions per segment (default 2)")
+    t.add_argument("--n",type=int,help="TRM latent updates per recursion (default 3)")
+    t.add_argument("--full-grad",action="store_true",help="HRM: backpropagate through the whole last cycle")
+    t.add_argument("--h-scale",type=int,help="HRM: H module on a grid this many times coarser (multi-scale HRM)")
+    t.add_argument("--head-reads-l",type=int,choices=[0,1],help="HRM: head reads zL + up(zH) (default: 1 iff "
+                                                                 "--h-scale > 1); --h-scale 1 --head-reads-l 1 = control")
+    t.add_argument("--z-scale",type=int,help="TRM: reasoning state z on a grid this many times coarser")
+    t.add_argument("--y-input",type=int,choices=[0,1],help="TRM: feed the input to the answer update (default: 1 iff "
+                                                            "--z-scale > 1); --z-scale 1 --y-input 1 = control")
+    t.add_argument("--iters",type=int,help="prop: iterations per segment at play time / training maximum (default 30)")
+    t.add_argument("--iters-min",type=int,help="prop: training draws iterations from [iters-min, iters] (default 10)")
+    t.add_argument("--grad-iters",type=int,help="prop: backpropagate through the last N iterations (default 0 = all)")
+    t.add_argument("--init",help="warm start from a minesweeper_rm.py checkpoint (rectangle-trained) or a masked "
+                                 "best.pt; the architecture is the checkpoint's. Marks the run nonconforming when "
+                                 "the checkpoint is")
+    t.add_argument("--init-weights",choices=["ema","raw"],help="minesweeper_rm.py checkpoints: which weights "
+                                                                "(default: the ones it was evaluated with)")
     t.add_argument("--updates",type=int,default=10000); t.add_argument("--batch-size",type=int,default=8)
     t.add_argument("--segments",type=int,default=2); t.add_argument("--lr",type=float,default=3e-4)
     t.add_argument("--ema",type=float,default=.999); t.add_argument("--seed",type=int,default=0)
@@ -327,6 +436,8 @@ def main():
         p.add_argument("--release",required=True); p.add_argument("--ckpt",required=True)
         p.add_argument("--out",required=True); p.add_argument("--segments",type=int)
         p.add_argument("--threshold",type=float); p.add_argument("--batch-size",type=int,default=8)
+        p.add_argument("--weights",choices=["ema","raw"],help="minesweeper_rm.py checkpoints only: which weights "
+                                                              "(default: the ones it was evaluated with)")
         if name=="register":
             p.add_argument("--note",default="")
             p.add_argument("--device",default="cuda",help="lock final evaluation device/precision; does not allocate a GPU")
