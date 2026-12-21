@@ -27,13 +27,18 @@ Everything runs from the project layout as it is now:
 | – | Classical solver baseline (PGMS) | `classical_benchmark/map/Bench.java` | | `results/05_classical_solvers` |
 | – | Speed benchmarks | `tools/bench_speed.py`, `tools/bench_fast.py` | all | `results/06_speed` |
 
-The agent code is in three files, which must stay in the same folder:
+The agent code is in four files, which must stay in the same folder. Run `python minesweeper_rm.py --help` for
+every option, including the strategies being tested in [`../../PLAN.md`](../../PLAN.md):
 
 | File | Contents |
 |---|---|
-| `minesweeper_rm.py` | the main script: environment, the HRM core, training, evaluation and the command line (`--arch hrm` or `--arch trm`) |
+| `minesweeper_rm.py` | the main script: environment (rectangles, or boards of any shape via a mask), the HRM core, rule energy and latent optimization, dreaming/value head/search, training, evaluation and the command line (`--arch hrm`, `trm` or `prop`) |
 | `trm.py` | the TRM core |
-| `models_common.py` | building blocks both cores use (residual conv blocks, RMSNorm, embedding and head) |
+| `prop.py` | the propagation network |
+| `models_common.py` | building blocks the cores share (residual conv blocks, RMSNorm, embedding and head, board masks, coarse grids) |
+
+Training and evaluation on varied board shapes use this code from
+[`../../4_generalization_branch/code/train_masked.py`](../../4_generalization_branch/code/train_masked.py).
 
 **Notebooks:**
 - **The Kaggle notebooks embed a copy of the code.** A fresh build gives each file its own `%%writefile` cell.

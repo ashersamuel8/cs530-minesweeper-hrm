@@ -21,8 +21,8 @@ Training dimensions are 5–40 except 17, 23 and 31. Actual densities are
 [5%,19%) or [21%,27%). Only rectangle, connected-growth and structured methods
 are used. The dynamic sampler excludes all saved evaluation irregular masks
 under rotation/reflection and all saved rectangular placements. It has balanced
-stratum cycles and reproducible/resumable RNG state. It is not yet wired into
-the old rectangular HRM/TRM trainer.
+stratum cycles and reproducible/resumable RNG state. (Since then it drives
+`code/train_masked.py`.)
 
 Final-test axes are familiar/interior/extrapolated dimensions,
 familiar/[19%,21%)/[27%,30%] density, and familiar methods/carving. There are

@@ -385,8 +385,8 @@ them too. They weren't timed separately.
   rather than beating it by much.
   - Our best HRM matches CSP on intermediate, but sits about 3 points below it on expert (31.5% vs 34.4%).
   - Its expert win rate stopped improving at about 30-32%.
-  - Closing that gap probably needs a change of method rather than more of the same training. Two candidates are
-    multi-step Q-learning, and CSP for certain deductions combined with the HRM for guesses.
+  - Closing that gap probably needs a change of method rather than more of the same training. The methods being
+    tried, all without a classical solver inside, are in [`../PLAN.md`](../PLAN.md) (question Q3).
 - **3D Minesweeper (prediction, not tested):**
   - An exact CSP solver's cost grows exponentially with how tangled the frontier is. In 3D the frontier becomes a
     surface rather than a line, so that cost should blow up quickly.
@@ -394,25 +394,14 @@ them too. They weren't timed separately.
   - So in 3D, ML is likely to become faster than *exact* CSP beyond small cubes, though probably not faster than
     approximate classical solvers.
 
-## 7. Open threads
+## 7. Next steps
 
-- **The expert gap to CSP.** The best HRM is about 3 points short (31.5% vs 34.4%), and more training of the same
-  kind has stopped helping (section 4.2). Two things to try:
-  - a larger evaluation of the best model against CSP on identical boards, to measure the gap precisely;
-  - a hybrid: CSP for certain deductions, the HRM only for guesses.
-- **Does training on the agent's own games help?** Medium's continuations used it and large's didn't. Separating that
-  effect from model size needs a matched pair of runs.
-- **Longer Kaggle continuation: prepared, never run**
-  ([`code/notebooks/3_kaggle_hrm_continue_2_sessions.ipynb`](code/notebooks/3_kaggle_hrm_continue_2_sessions.ipynb)).
-  - What it does: continues the 5-hour large and medium models for two Kaggle sessions of about 9.6 hours each.
-  - Each session ends with a cool-down in the learning rate and a full evaluation, and resumes automatically if it's
-    cut off. Instructions are inside the notebook.
-  - Starting point: as written, it starts from the 5-hour models. The two RTX 4090 runs (section 4.2) were done
-    instead of it and went further, so this notebook is now superseded.
-- **Ideas not yet tried:**
-  - a fair long TRM run,
-  - a scaling run on one schedule (small, medium and large),
-  - a 3D Minesweeper test of exact CSP vs a 3D HRM.
+The plan is in [`../PLAN.md`](../PLAN.md): whether hierarchy helps, whether recursion helps, what boosts the better
+model, and how the models handle boards they never trained on. It replaces the open threads listed here before.
+
+One leftover: the Kaggle continuation notebook
+([`code/notebooks/3_kaggle_hrm_continue_2_sessions.ipynb`](code/notebooks/3_kaggle_hrm_continue_2_sessions.ipynb))
+was prepared but never run. The RTX 4090 runs in section 4.2 replaced it.
 
 ## 8. How to reproduce
 
@@ -444,8 +433,8 @@ For large, use `--lr 1e-4` and `--p_agent 0`.
 - **`code/`**
   - `minesweeper_rm.py`: the main script. Environment, the HRM core, training (including resume), evaluation, and the
     command line for both agents.
-  - `trm.py`: the TRM core. `models_common.py`: the building blocks HRM and TRM share. All three files must stay in
-    the same folder.
+  - `trm.py`: the TRM core. `prop.py`: the propagation network. `models_common.py`: the building blocks they share.
+    All four files must stay in the same folder.
   - `notebooks/`: the three Kaggle notebooks: 30-minute HRM vs TRM; 5-hour large vs medium; a two-session
     continuation that was prepared but never run.
   - `tools/`: the scripts that build those notebooks, local test harnesses that simulate the Kaggle runs, the

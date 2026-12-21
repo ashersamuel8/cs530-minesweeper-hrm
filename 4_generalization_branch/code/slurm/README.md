@@ -9,7 +9,7 @@ an absent hidden cell. Historical rectangular calls/checkpoints retain their
 parameter names and unmasked execution path.
 
 The new `code/train_masked.py` uses the frozen `TrainingSampler`, fresh model
-initialization, carried recurrent state, frontier-weighted BCE, one optimizer
+initialization (or `--init`, labelled nonconforming), carried recurrent state, frontier-weighted BCE, one optimizer
 update per refinement segment, EMA, validation-only checkpoint selection and
 atomic full-state checkpoints. The models, environment and strategies come from the
 main agent code in `../3_code_and_results/code/` (imported via `code/agent_code.py`;
@@ -33,8 +33,11 @@ remain to be agreed.
 
 ## Transfer from the Mac
 
-The prepared bundle includes code, the frozen release and CSP source archive.
-Historical checkpoints are omitted; they violate the new density holdout.
+The prepared bundle includes code (with the main agent code in `agent_code/`),
+the frozen release and CSP source archive. Rectangle-trained checkpoints are not
+bundled: copy the one a run needs separately (e.g. `scp` it to `~/checkpoints/`).
+Runs that use one are labelled nonconforming, since those boards include the
+held-out density band.
 
 ```sh
 # In a LOCAL Mac terminal, from the project folder:

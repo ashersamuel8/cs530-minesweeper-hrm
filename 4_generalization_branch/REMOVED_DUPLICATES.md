@@ -1,8 +1,8 @@
 # Files removed from this branch as duplicates
 
 When the project was organized (Dec 16), everything below was removed here because a byte-identical
-copy lives in `../3_code_and_results/`. Links in this branch's `REPORT.md` to these paths now resolve
-there instead.
+copy lives in `../3_code_and_results/`. (This branch's `REPORT.md` was later reduced to the generalization work
+only; the main report is `../3_code_and_results/REPORT.md`.)
 
 | Removed here | Identical copy in `../3_code_and_results/` |
 |---|---|

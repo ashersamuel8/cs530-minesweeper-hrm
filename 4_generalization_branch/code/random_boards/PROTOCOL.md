@@ -1,9 +1,8 @@
 # Generalization protocol v1
 
 This extends the original development benchmark without changing its files.
-The frozen release is `results/08_generalization_v1/`. The legacy HRM/TRM
-rectangular training loop is unchanged; the new sampler is a Python API ready
-for the later masked-environment integration.
+The frozen release is `results/08_generalization_v1/`. The sampler is used by
+`code/train_masked.py`, which trains and evaluates the main agent code on it.
 
 ## Splits
 
