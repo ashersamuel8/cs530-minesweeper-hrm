@@ -12,7 +12,7 @@ Training, evaluation and the CLI are in minesweeper_rm.py (--arch prop).
 """
 import torch
 
-from models_common import Core, Reasoner
+from models_common import Core, Reasoner, input_mask
 
 
 class Prop(Core):
@@ -29,12 +29,14 @@ class Prop(Core):
         s.iters, s.iters_min, s.grad_iters = iters, iters_min, grad_iters
         s.net = Reasoner(d, blocks)
 
-    def init_state(s, B, H, W):
-        z = super().init_state(B, H, W)[0]
+    def init_state(s, B, H, W, mask=None):
+        z = super().init_state(B, H, W, mask)[0]
         return [z, z.new_zeros(B, 1, 1, 1)]
 
-    def segment(s, state, x):
+    def segment(s, state, x, mask=None):
+        """mask: the board's cells (see models_common); default: read from x. Blocks keep every state 0 off it."""
         z, aux = state
+        m = input_mask(x, mask)
         xe = s.embed(x)
         k = s.iters
         if s.training and torch.is_grad_enabled():            # random depth only for training updates
@@ -42,7 +44,7 @@ class Prop(Core):
         g = k if s.grad_iters <= 0 else min(k, s.grad_iters)
         with torch.no_grad():
             for _ in range(k - g):
-                z = s.net(z, xe)
+                z = s.net(z, xe, m)
         for _ in range(g):
-            z = s.net(z, xe)                                  # input re-injected every iteration ("recall")
+            z = s.net(z, xe, m)                                  # input re-injected every iteration ("recall")
         return [z, aux], s.head(z).squeeze(1)

@@ -18,6 +18,7 @@ import time
 
 import torch
 
+import agent_code  # puts the main agent code (3_code_and_results/code) on sys.path
 from minesweeper_rm import build, autocast, make_scaler, encode, policy_clicks, flood
 from masked_minesweeper import Pool, pack, masked_loss, won
 from random_boards.generator import load_manifest
@@ -158,7 +159,7 @@ def train(a):
                       gpu=torch.cuda.get_device_name(0) if device.startswith("cuda") else None,
                       parameters=sum(p.numel() for p in model.parameters()),
                       validation_ids=[g["id"] for g in vgames],
-                      sources={p.name:sha(p) for p in (Path(__file__),Path(__file__).with_name("minesweeper_rm.py"),
+                      sources={p.name:sha(p) for p in (Path(__file__),*agent_code.FILES,
                                                      Path(__file__).with_name("masked_minesweeper.py"),
                                                      Path(__file__).parent/"random_boards/protocol.py",
                                                      Path(__file__).parent/"random_boards/generator.py")})
