@@ -40,8 +40,10 @@ Runs that use one are labelled nonconforming, since those boards include the
 held-out density band.
 
 ```sh
-# In a LOCAL Mac terminal, from the project folder:
-scp dist/minesweeper_masked_ilab.tar.gz hw602@ilab3.cs.rutgers.edu:~/
+# In a LOCAL Mac terminal, from the project folder (ILAB_NETID/ILAB_HOST come from the
+# repo's .env; see .env.example):
+set -a; source ../.env; set +a
+scp dist/minesweeper_masked_ilab.tar.gz "$ILAB_NETID@$ILAB_HOST:~/"
 
 # In the Rutgers SSH terminal:
 tar -xzf ~/minesweeper_masked_ilab.tar.gz -C ~/

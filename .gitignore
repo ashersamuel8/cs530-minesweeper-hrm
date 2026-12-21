@@ -15,6 +15,9 @@
 /4_generalization_branch/dist/
 *.class
 
+# --- Secrets: local credentials (see .env.example) ---
+.env
+
 # --- System / tool files ---
 .DS_Store
 __pycache__/
