@@ -28,6 +28,9 @@ games, as in AlphaGo; continuing from mistakes follows DAgger. Fine-tune an exis
 Multi-scale HRM (strategy 3): --h_scale 2 runs the H module on a 2x coarser grid, so H carries long-range constraints
 and L does local deductions. It changes the architecture, so it trains from scratch (no --init from older checkpoints).
 
+Multi-scale TRM (strategy 4): --arch trm --z_scale 2 keeps TRM's reasoning state z on a 2x coarser grid while the
+answer state y stays at full resolution (see trm.py). Architecture change, so it trains from scratch.
+
 Propagation network (strategy 5, prop.py): --arch prop applies one small shared block many times (--iters, trained on
 a random count from --iters_min), re-injecting the input every iteration, as in Value Iteration Networks / recurrent
 "deep thinking" nets. A third form of recursion to compare with HRM and TRM. Measure with eval --iters_sweep 5,10,30,60.
@@ -36,8 +39,9 @@ Decision-time latent optimization (strategy 6; "reasoning as optimization", afte
 MPC in latent space): the game rules define an energy on the predicted mine probabilities (clue sums around revealed
 cells, total mine count; no solver). eval --opt_steps K runs K gradient steps on an additive offset to the answer
 state (what the head reads: state[0], or zL + up(zH) for a multi-scale HRM) per move to lower that energy before the
-policy acts (--opt_lr, --opt_beta = step size and offset penalty); the offset is never carried to the next move. train --consistency_weight w adds w * energy to the per-segment
-BCE loss so the network itself learns to respect the rules. Both are off by default.
+policy acts (--opt_lr, --opt_beta = step size and offset penalty); the offset is never carried to the next move.
+train --consistency_weight w adds w * energy to the per-segment BCE loss so the network itself learns to respect the
+rules. Both are off by default.
 
 Files: this script (environment, HRM, training, evaluation, CLI), models_common.py (shared blocks), trm.py (TRM) and
 prop.py (propagation network). Keep the four files in the same folder.
@@ -45,7 +49,7 @@ prop.py (propagation network). Keep the four files in the same folder.
 import argparse, contextlib, copy, json, math, os, time
 import torch, torch.nn as nn, torch.nn.functional as F
 
-from models_common import Core, Reasoner
+from models_common import Core, Reasoner, down, up
 from trm import TRM
 from prop import Prop
 
@@ -217,10 +221,10 @@ class HRM(Core):
         return [zH, zL]
 
     def down(s, z):                                           # full -> coarse grid (mean over hs x hs patches)
-        return z if s.hs == 1 else F.avg_pool2d(z, s.hs, ceil_mode=True)
+        return down(z, s.hs)
 
     def up(s, z, H, W):                                       # coarse -> full grid (copy each patch value)
-        return z if s.hs == 1 else z.repeat_interleave(s.hs, 2).repeat_interleave(s.hs, 3)[:, :, :H, :W]
+        return up(z, s.hs, H, W)
 
     def segment(s, state, x):
         zH, zL = state
@@ -243,11 +247,14 @@ class HRM(Core):
 
 
 _NO_PROP = dict(iters=None, iters_min=None, grad_iters=None)
-_NO_MS = dict(h_scale=None, head_reads_l=None)
-DEFAULTS = {'hrm': dict(d=384, blocks=4, N=2, T=2, n=None, h_scale=1, head_reads_l=None, **_NO_PROP),  # ~22.5M params
-            'trm': dict(d=736, blocks=2, N=None, T=2, n=3, **_NO_PROP, **_NO_MS),  # ~20.6M params
+_NO_MS_HRM = dict(h_scale=None, head_reads_l=None)          # multi-scale HRM keys (strategy 3)
+_NO_MS_TRM = dict(z_scale=None, y_input=None)               # multi-scale TRM keys (strategy 4)
+DEFAULTS = {'hrm': dict(d=384, blocks=4, N=2, T=2, n=None, h_scale=1, head_reads_l=None, **_NO_PROP,
+                        **_NO_MS_TRM),  # ~22.5M params
+            'trm': dict(d=736, blocks=2, N=None, T=2, n=3, z_scale=1, y_input=None, **_NO_PROP,
+                        **_NO_MS_HRM),  # ~20.6M params
             'prop': dict(d=128, blocks=1, N=None, T=None, n=None, iters=30, iters_min=10, grad_iters=0,
-                         **_NO_MS)}  # ~0.34M
+                         **_NO_MS_HRM, **_NO_MS_TRM)}  # ~0.34M
 
 
 def build(cfg):
@@ -256,7 +263,7 @@ def build(cfg):
     if cfg['arch'] == 'hrm':
         return HRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['N'], cfg['T'], cfg.get('full_grad', False),
                    cfg.get('h_scale') or 1, cfg.get('head_reads_l'))
-    return TRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['T'], cfg['n'])
+    return TRM(cfg['cin'], cfg['d'], cfg['blocks'], cfg['T'], cfg['n'], cfg.get('z_scale') or 1, cfg.get('y_input'))
 
 
 def autocast(amp):
@@ -436,6 +443,10 @@ def train(a):
             raise SystemExit(f"--h_scale {a.h_scale} changes the architecture of {a.init}; train it from scratch")
         if cfg['arch'] == 'hrm' and a.head_reads_l is not None:   # adds no weights, so it can change when warm-starting
             cfg = dict(cfg, head_reads_l=a.head_reads_l)
+        if cfg['arch'] == 'trm' and a.z_scale is not None and a.z_scale != (cfg.get('z_scale') or 1):
+            raise SystemExit(f"--z_scale {a.z_scale} changes the architecture of {a.init}; train it from scratch")
+        if cfg['arch'] == 'trm' and a.y_input is not None:   # adds no weights, so it can change when warm-starting
+            cfg = dict(cfg, y_input=a.y_input)
         prev = dict(updates=ck0['meta']['updates'], minutes=ck0['meta']['train_minutes'], init=a.init,
                     rate=ck0['meta']['updates'] / max(ck0['meta']['train_minutes'], 1e-9))   # updates/min, first phase
     else:
@@ -693,6 +704,11 @@ def main():
                                                  '(default 10)')
     t.add_argument('--grad_iters', type=int, help='prop: backpropagate through only the last N iterations (default 0 = '
                                                   'all)')
+    t.add_argument('--z_scale', type=int, help='TRM: keep the reasoning state z on a grid this many times coarser '
+                                                 '(multi-scale TRM; default 1 = original). Train from scratch')
+    t.add_argument('--y_input', type=int, choices=[0, 1],
+                   help='TRM: also feed the input to the answer-state update (default: 1 when --z_scale > 1, else 0); '
+                        'use --z_scale 1 --y_input 1 as the control for a multi-scale run')
     t.add_argument('--segments', type=int, default=2, help='deep-supervision segments per move')
     t.add_argument('--warm_segments', type=int, default=0,
                    help='before the supervised segments of each move, run 0..K extra segments without gradients '

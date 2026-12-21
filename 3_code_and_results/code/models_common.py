@@ -6,6 +6,16 @@ shared input embedding, 2-layer per-cell head and fixed initial latent states.
 import torch, torch.nn as nn, torch.nn.functional as F
 
 
+def down(z, k):
+    """Full grid -> k-times coarser grid (mean over k x k patches; partial edge patches allowed)."""
+    return z if k == 1 else F.avg_pool2d(z, k, ceil_mode=True)
+
+
+def up(z, k, H, W):
+    """k-times coarser grid -> full H x W grid (each patch value copied, then cropped)."""
+    return z if k == 1 else z.repeat_interleave(k, 2).repeat_interleave(k, 3)[:, :, :H, :W]
+
+
 class RMSNorm2d(nn.Module):
     def __init__(s, d):
         super().__init__()
