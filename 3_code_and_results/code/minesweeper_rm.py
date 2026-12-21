@@ -260,7 +260,8 @@ def dream(model, st, rev, counts, M, n, rounds, amp):
 
 
 class ValueHead(nn.Module):
-    """Critic: P(the agent wins this game from here), from a move's answer state (mean- and max-pooled over the board)
+    """Critic: P(the agent wins this game from here), from what the mine head reads (model.readout(state): HRM zH, or
+    zL + up(zH) for a multi-scale HRM; TRM y; prop z), mean- and max-pooled over the board,
     plus revealed fraction and mine density. Trained on detached features (a probe), so it never changes the mine head."""
 
     def __init__(s, d, hidden=256):
@@ -327,7 +328,7 @@ def search_pick(model, vhead, st_pre, st, p, rev, counts, M, S, k, n, rounds, am
     with autocast(amp):
         for _ in range(S):
             s1, _ = model.segment(s1, x1)
-    v = torch.sigmoid(vhead(value_features(s1[0], r1, M)))
+    v = torch.sigmoid(vhead(value_features(model.readout(s1), r1, M)))
     v = torch.where((~r1 & ~mi).sum((1, 2)) == 0, torch.ones_like(v), v)    # the dream is cleared: a win
     sf = safe.view(B, kk, n).float()
     vbar = (v.view(B, kk, n) * sf).sum(2) / sf.sum(2).clamp(min=1)
@@ -788,7 +789,7 @@ def train(a):
             upd += 1
         p.state = [st[0].detach(), st[1].detach()]           # carry the latent state to this game's next move
         if vhead is not None:                                 # critic: record agent positions, learn from finished games
-            p.record(value_features(st[0].detach(), p.rev, p.M), p.agent & ~p.dirty)
+            p.record(value_features(model.readout(st).detach(), p.rev, p.M), p.agent & ~p.dirty)
             if replay.n >= a.value_batch:
                 f_, y_ = replay.sample(a.value_batch)
                 vl = F.binary_cross_entropy_with_logits(vhead(f_), y_)
@@ -817,7 +818,8 @@ def train(a):
             log(f"t {t_train / 60:6.2f}m  it {it:6d}  upd {upd:6d}  lr {lr:.2e}  loss {loss_ema:.4f}  "
                 + (f"energy {energy_ema:.4f}  " if energy_ema is not None else '')
                 + (f"dream {dream_ema:.4f}  " if dream_ema is not None else '')
-                + (f"value {value_ema:.4f} (buffer {replay.n})  " if replay is not None else '') +
+                + ('' if replay is None else f"value {value_ema:.4f} (buffer {replay.n})  " if value_ema is not None
+                   else f"value - (buffer {replay.n}, training starts at {a.value_batch})  ") +
                 f"{it / max(t_train, 1e-9):.2f} it/s  ({100 * progress():.1f}% of budget){agent}")
         if (upd if by_upd else t_train) >= next_eval and progress() < 1.0:   # learning-curve point (not training time)
             torch.backends.cudnn.benchmark = False             # live weights: EMA lag would penalise the slower model
