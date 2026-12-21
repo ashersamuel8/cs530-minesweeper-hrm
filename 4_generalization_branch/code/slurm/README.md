@@ -78,14 +78,28 @@ sbatch --export=ALL,ARCH=trm code/slurm/train.sbatch
 # Example full-validation pilot settings, declared before launch:
 sbatch --export=ALL,ARCH=hrm,VALIDATION_GAMES=0,RUN_DIR="$HOME/minesweeper_masked/runs/hrm-fullval-seed0" \
   code/slurm/train.sbatch
+
+# Other architectures and options of the main agent code go in EXTRA_ARGS:
+sbatch --export=ALL,ARCH=hrm,EXTRA_ARGS="--h-scale 2 --full-grad",RUN_DIR="$HOME/minesweeper_masked/runs/hrm-ms2" \
+  code/slurm/train.sbatch
+sbatch --export=ALL,ARCH=prop,EXTRA_ARGS="--iters 30 --iters-min 10",RUN_DIR="$HOME/minesweeper_masked/runs/prop" \
+  code/slurm/train.sbatch
+
+# Warm start from a rectangle-trained minesweeper_rm.py checkpoint (labelled protocol_conforming=false: those
+# boards include the held-out ~20.5% density). Leave ARCH, CHANNELS and BLOCKS unset.
+sbatch --export=ALL,INIT="$HOME/checkpoints/hrm_medium_5.7M_kaggle_5h.pt",RUN_DIR="$HOME/minesweeper_masked/runs/hrm-medium-ft" \
+  code/slurm/train.sbatch
 ```
+
+`validation.sbatch` (and `train_masked.py eval`/`register`) also accept a rectangle-trained `minesweeper_rm.py`
+checkpoint as `CKPT`, for zero-shot results; every record it writes says `protocol_conforming: false`.
 
 No explicit CPU resource flags are submitted: the live Rutgers scheduler
 rejected them. `TRAIN_THREADS` only controls Python/BLAS threads. The scripts
 request `--partition=unlimited --gres=gpu:1`, matching the successful interactive
 allocation. `PROJECT_ROOT`, `VENV_PATH`, `RELEASE`, `RUN_DIR`, `ARCH`, `SEED`,
 `UPDATES`, `BATCH_SIZE`, `CHANNELS`, `BLOCKS`, `LR`, `VALIDATION_GAMES`,
-`VALIDATE_EVERY` and `SAVE_EVERY` can be supplied through exported environment
+`VALIDATE_EVERY`, `SAVE_EVERY`, `INIT` and `EXTRA_ARGS` can be supplied through exported environment
 variables. Start with batch 8; if the GPU smoke/pilot reports OOM, start a new
 run with a smaller batch. VRAM fit/throughput on the A4500 needs the remote
 smoke/pilot; it has not been measured locally.
