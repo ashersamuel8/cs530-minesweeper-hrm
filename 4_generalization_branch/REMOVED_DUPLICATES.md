@@ -16,3 +16,17 @@ No code in this branch loads these by path. Kept on purpose: `third_party/PGMS-C
 of the generator for the release), and the masked-training smoke checkpoints in `results/09_*`.
 
 This branch's `results/07_*`/`08_*` are different experiments from the main folder's 07/08.
+
+## Dec 21: the agent code
+
+This branch had its own older copy of `code/minesweeper_rm.py` (environment and HRM/TRM models, plus mask support
+for boards of any shape) and of the Kaggle/benchmark scripts in `code/tools/`. The mask support was ported into the
+main agent code in `../3_code_and_results/code/`, which also has all the later strategies, and the copies were removed:
+
+| Removed here | Now |
+|---|---|
+| `code/minesweeper_rm.py` | `../3_code_and_results/code/minesweeper_rm.py` (+ `models_common.py`, `trm.py`, `prop.py`), imported through `code/agent_code.py` |
+| `code/tools/bench_*.py`, `build_*notebook.py`, `run_*_test.py` | newer versions in `../3_code_and_results/code/tools/` |
+
+The masked-training smoke checkpoints in `results/09_*` were made with the old copy; their weights load unchanged.
+`dist/minesweeper_masked_ilab.tar.gz` predates this change; rebuild it with `code/tools/package_masked.py`.

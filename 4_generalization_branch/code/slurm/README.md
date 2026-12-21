@@ -11,8 +11,10 @@ parameter names and unmasked execution path.
 The new `code/train_masked.py` uses the frozen `TrainingSampler`, fresh model
 initialization, carried recurrent state, frontier-weighted BCE, one optimizer
 update per refinement segment, EMA, validation-only checkpoint selection and
-atomic full-state checkpoints. The older `code/minesweeper_rm.py train` remains
-the historical rectangular experiment; use the **new entry point** here.
+atomic full-state checkpoints. The models, environment and strategies come from the
+main agent code in `../3_code_and_results/code/` (imported via `code/agent_code.py`;
+`tools/package_masked.py` bundles it as `agent_code/`). Its `minesweeper_rm.py train`
+is the rectangular experiment; use the **new entry point** here.
 
 Training defaults: HRM 192 channels/4 blocks; TRM 384 channels/2 blocks; batch 8;
 2 refinement segments; AdamW LR 3e-4; 10,000 updates; oracle-generated safe

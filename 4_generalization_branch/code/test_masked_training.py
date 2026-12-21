@@ -10,6 +10,7 @@ import unittest
 import torch
 import torch.nn.functional as F
 
+import agent_code  # noqa: F401  (puts the main agent code on sys.path)
 from minesweeper_rm import HRM,TRM,encode,policy_clicks,frontier
 from masked_minesweeper import pack,masked_loss,Pool
 from random_boards.generator import explicit_configuration

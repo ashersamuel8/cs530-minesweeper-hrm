@@ -59,12 +59,15 @@ prop.py (propagation network). Keep the four files in the same folder.
 import argparse, contextlib, copy, json, math, os, time
 import torch, torch.nn as nn, torch.nn.functional as F
 
-from models_common import Core, Reasoner, down, up
+from models_common import Core, Reasoner, down, down_mask, input_mask, up
 from trm import TRM
 from prop import Prop
 
 
 # ============================================================================ environment (batched, any device)
+# Rectangular boards by default. The functions taking mask=None also play boards of any shape: mask (B,H,W) bool marks
+# the cells that exist (holes, irregular outlines, padding in a batch of mixed sizes); cells off it hold no mines, are
+# never revealed, opened or counted, and encode() marks them in its on-board channel, which the models read.
 def new_boards(B, W, H, M, dev):
     r = torch.rand(B, H * W, device=dev)
     r[:, 0] = -1.0                                            # first click (top-left) is never a mine
@@ -76,41 +79,54 @@ def new_boards(B, W, H, M, dev):
     return mines, counts
 
 
-def flood(rev, mines, counts):
-    zero = (counts == 0) & ~mines
+def flood(rev, mines, counts, mask=None):
+    valid = torch.ones_like(mines) if mask is None else mask
+    rev = rev & valid
+    zero = (counts == 0) & ~mines & valid
     while True:
         grown = F.max_pool2d((rev & zero).float().unsqueeze(1), 3, 1, 1).squeeze(1) > 0
-        nxt = rev | (grown & ~mines)
+        nxt = rev | (grown & ~mines & valid)
         if torch.equal(nxt, rev):
             return nxt
         rev = nxt
 
 
-def first_click(mines, counts):
+def first_click(mines, counts, mask=None, openings=None):
+    """Open the first cell: the top-left corner, or per board the flat index in openings (B,)."""
     rev = torch.zeros_like(mines)
-    rev[:, 0, 0] = True
-    return flood(rev, mines, counts)
+    if openings is None:
+        rev[:, 0, 0] = True
+    else:
+        rev.flatten(1).scatter_(1, openings[:, None], True)
+    return flood(rev, mines, counts, mask)
 
 
-def frontier(rev):
-    return (F.max_pool2d(rev.float().unsqueeze(1), 3, 1, 1).squeeze(1) > 0) & ~rev
+def frontier(rev, mask=None):
+    result = (F.max_pool2d(rev.float().unsqueeze(1), 3, 1, 1).squeeze(1) > 0) & ~rev
+    return result if mask is None else result & mask
 
 
-def encode(rev, counts, M):
+def encode(rev, counts, M, mask=None):
+    """12 input channels: clue one-hot (9, revealed cells), covered, on board, mine density of the covered cells.
+    M: mines per board, a number or a (B,) tensor."""
     B, H, W = rev.shape
-    oh = F.one_hot(counts.clamp(0, 8), 9).permute(0, 3, 1, 2).float() * rev.unsqueeze(1)
-    unrev = (~rev).float().unsqueeze(1)
-    dens = (M / unrev.sum((2, 3), keepdim=True).clamp(min=1)).expand(B, 1, H, W)
-    return torch.cat([oh, unrev, torch.ones(B, 1, H, W, device=rev.device), dens], 1)   # 12 channels
+    valid = torch.ones_like(rev) if mask is None else mask
+    oh = F.one_hot(counts.clamp(0, 8), 9).permute(0, 3, 1, 2).float() * (rev & valid).unsqueeze(1)
+    unrev = (valid & ~rev).float().unsqueeze(1)
+    on = valid.float().unsqueeze(1)
+    total = torch.as_tensor(M, device=rev.device, dtype=torch.float32).reshape(-1, 1, 1, 1)
+    dens = (total / unrev.sum((2, 3), keepdim=True).clamp(min=1)).expand(B, 1, H, W)
+    return torch.cat([oh, unrev, on, dens * on], 1)          # channel 10 (on board) = models_common.MASK_CH
 
 
-def policy_clicks(pm, rev, thr):
+def policy_clicks(pm, rev, thr, mask=None):
     """Reveal every cell with P(mine) < thr, plus the single safest cell (so there is always a move)."""
     B = pm.shape[0]
-    pm = pm.masked_fill(rev, 2.0)
+    valid = ~rev if mask is None else mask & ~rev
+    pm = pm.masked_fill(~valid, 2.0)
     click = pm < thr
     click.view(B, -1).scatter_(1, pm.reshape(B, -1).argmin(1, keepdim=True), True)
-    return click & ~rev
+    return click & valid
 
 
 # ============================================================================ rule energy and latent refinement
@@ -121,7 +137,7 @@ def _nbr_kernel(dev):
     return k
 
 
-def rule_energy(p, rev, counts, M, w_clue=1.0, w_global=1.0):
+def rule_energy(p, rev, counts, M, w_clue=1.0, w_global=1.0, mask=None):
     """How badly mine probabilities p (B,H,W) violate the game rules (only clue numbers and the mine count).
 
     Only covered cells count: q = p * ~rev (while a game is alive every mine is covered, and revealed neighbours are
@@ -131,20 +147,23 @@ def rule_energy(p, rev, counts, M, w_clue=1.0, w_global=1.0):
                Var(sum) <= n_covered / 4, so this is (up to a constant) a squared z-score: O(1) on every board size,
                instead of growing with the board like the raw squared error would.
     Both are per board, so magnitudes are comparable across sizes. Returns (energy, clue, global), each (B,).
-    Zero when q is the true mine indicator on covered cells.
+    Zero when q is the true mine indicator on covered cells. mask: the board's cells (off-board cells are neither
+    covered nor revealed). M: a number or a (B,) tensor.
     """
     p = p.float()
-    cov = (~rev).float().unsqueeze(1)
+    valid = torch.ones_like(rev) if mask is None else mask
+    cov = (valid & ~rev).float().unsqueeze(1)
     q = p.unsqueeze(1) * cov
     k = _nbr_kernel(p.device)
     nsum = F.conv2d(q, k, padding=1).squeeze(1)
-    cmask = (rev & (F.conv2d(cov, k, padding=1).squeeze(1) > 0)).float()
+    cmask = (rev & valid & (F.conv2d(cov, k, padding=1).squeeze(1) > 0)).float()
     clue = (((nsum - counts.float()) ** 2) * cmask).sum((1, 2)) / cmask.sum((1, 2)).clamp(min=1)
-    glob = (q.sum((1, 2, 3)) - M) ** 2 / cov.sum((1, 2, 3)).clamp(min=1)
+    glob = (q.sum((1, 2, 3)) - torch.as_tensor(M, device=p.device, dtype=torch.float32)) ** 2 \
+        / cov.sum((1, 2, 3)).clamp(min=1)
     return w_clue * clue + w_global * glob, clue, glob
 
 
-def refine(model, state0, rev, counts, M, steps, lr=0.01, beta=0.1, w_clue=1.0, w_global=1.0):
+def refine(model, state0, rev, counts, M, steps, lr=0.01, beta=0.1, w_clue=1.0, w_global=1.0, mask=None):
     """Decision-time optimization in latent space: find an additive offset delta on the answer state model.readout(state0) that
     lowers rule_energy(sigmoid(head(readout + delta))) + beta * mean(delta^2), and return the refined logits (B,H,W).
 
@@ -174,10 +193,15 @@ def refine(model, state0, rev, counts, M, steps, lr=0.01, beta=0.1, w_clue=1.0, 
         lrb = torch.full((B, 1, 1, 1), float(lr), device=dev)            # per-board step size
         b1, b2, eps = 0.9, 0.999, 1e-8
         best_obj = best_logits = best_delta = best_g = None
+        if mask is None:
+            pen = lambda dl: (dl ** 2).mean((1, 2, 3))
+        else:                                                             # mean over the board's cells only, so
+            mf = mask.float().unsqueeze(1)                                # padding does not dilute the penalty
+            pen = lambda dl: (dl ** 2 * mf).sum((1, 2, 3)) / (mf.sum((1, 2, 3)) * dl.shape[1]).clamp(min=1)
         for t in range(steps + 1):
             logits = model.head(z + delta).squeeze(1)
-            obj = (rule_energy(torch.sigmoid(logits), rev, counts, M, w_clue, w_global)[0]
-                   + beta * (delta ** 2).mean((1, 2, 3)))                 # (B,): boards are independent
+            obj = (rule_energy(torch.sigmoid(logits), rev, counts, M, w_clue, w_global, mask)[0]
+                   + beta * pen(delta))                                   # (B,): boards are independent
             g, = torch.autograd.grad(obj.sum(), delta) if t < steps else (None,)
             with torch.no_grad():
                 obj, logits = obj.detach(), logits.detach()
@@ -203,9 +227,9 @@ def refine(model, state0, rev, counts, M, steps, lr=0.01, beta=0.1, w_clue=1.0, 
 
 
 # ============================================================================ dreaming, value head and search (strategy 7)
-def enc(cin, rev, counts, M, hyp=None):
+def enc(cin, rev, counts, M, hyp=None, mask=None):
     """encode() plus, for a dreaming model (cin 14), two hypothesis channels: cells assumed to be mines / safe."""
-    x = encode(rev, counts, M)
+    x = encode(rev, counts, M, mask)
     if cin == 12:
         return x
     hm, hs = hyp if hyp is not None else (torch.zeros_like(rev), torch.zeros_like(rev))
@@ -222,17 +246,19 @@ def load_weights(model, sd):
     model.load_state_dict(sd)
 
 
-def hypotheses(rev, mines, frac):
+def hypotheses(rev, mines, frac, mask=None):
     """Training-time conditioning for dreaming: a share frac of the boards shows the true label of a random fraction
     u ~ U(0,1) of its covered cells in the hypothesis channels. Returns (board indices, assumed mines, assumed safe)."""
     sel = (torch.rand(rev.shape[0], device=rev.device) < frac).nonzero().squeeze(1)
     r, m = rev[sel], mines[sel]
     h = (torch.rand(r.shape, device=rev.device) < torch.rand(len(sel), 1, 1, device=rev.device)) & ~r
+    if mask is not None:
+        h &= mask[sel]
     return sel, h & m, h & ~m
 
 
 @torch.no_grad()
-def dream(model, st, rev, counts, M, n, rounds, amp):
+def dream(model, st, rev, counts, M, n, rounds, amp, mask=None):
     """Imagine n full mine layouts per board that fit what is visible (as far as the network has learned to).
     MaskGIT-style: each of `rounds` passes predicts P(mine) for the covered cells not yet imagined, given those already
     imagined (hypothesis channels), and fixes the most confident share of them by sampling from those probabilities.
@@ -241,12 +267,16 @@ def dream(model, st, rev, counts, M, n, rounds, amp):
     cin = model.embed.in_channels
     rp = lambda t: t.repeat_interleave(n, 0)
     sn, r, c = [rp(st[0]), rp(st[1])], rp(rev), rp(counts)
+    mk = None if mask is None else rp(mask)
+    Mn = M if not torch.is_tensor(M) or M.dim() == 0 else rp(M)
     hm, hs = torch.zeros_like(r), torch.zeros_like(r)
     for t in range(rounds):
         with autocast(amp):
-            _, lg = model.segment(sn, enc(cin, r, c, M, (hm, hs)))
+            _, lg = model.segment(sn, enc(cin, r, c, Mn, (hm, hs), mk))
         p = torch.sigmoid(lg.float())
         free = ~r & ~hm & ~hs
+        if mk is not None:
+            free &= mk
         if t == rounds - 1:
             fix = free
         else:
@@ -272,11 +302,21 @@ class ValueHead(nn.Module):
         return s.net(f.float()).squeeze(1)
 
 
-def value_features(z, rev, M):
+def value_features(z, rev, M, mask=None):
+    """Critic input: z mean- and max-pooled over the board's cells, revealed fraction, mine density of covered cells."""
     z = z.float()
-    cov = (~rev).float().sum((1, 2))
-    extra = torch.stack([1 - cov / rev[0].numel(), M / cov.clamp(min=1)], 1)
-    return torch.cat([z.mean((2, 3)), z.amax((2, 3)), extra], 1)
+    M = torch.as_tensor(M, device=z.device, dtype=torch.float32)
+    if mask is None:
+        cov = (~rev).float().sum((1, 2))
+        extra = torch.stack([1 - cov / rev[0].numel(), M / cov.clamp(min=1)], 1)
+        return torch.cat([z.mean((2, 3)), z.amax((2, 3)), extra], 1)
+    m = mask.unsqueeze(1)
+    n = mask.float().sum((1, 2))
+    cov = (mask & ~rev).float().sum((1, 2))
+    extra = torch.stack([1 - cov / n.clamp(min=1), (M / cov.clamp(min=1)).expand_as(cov)], 1)
+    zmean = (z * m).sum((2, 3)) / n.clamp(min=1)[:, None]
+    zmax = z.masked_fill(~m, float('-inf')).amax((2, 3))
+    return torch.cat([zmean, zmax, extra], 1)
 
 
 class ValueReplay:
@@ -299,7 +339,7 @@ class ValueReplay:
 
 
 @torch.no_grad()
-def search_pick(model, vhead, st_pre, st, p, rev, counts, M, S, k, n, rounds, amp):
+def search_pick(model, vhead, st_pre, st, p, rev, counts, M, S, k, n, rounds, amp, mask=None):
     """One-ply expectimax over dreamed boards, for forced guesses (no cell below the reveal threshold).
     Candidates: the k covered cells with the lowest P(mine). For each candidate c and each dreamed layout where c is
     safe, imagine opening c (its clue, and the flood if it is 0, come from the dream; known clues stay real), let the
@@ -308,28 +348,32 @@ def search_pick(model, vhead, st_pre, st, p, rev, counts, M, S, k, n, rounds, am
     marginal, the value of what opening c would reveal from the dreams. Returns the chosen flat cell index per board."""
     B, H, W = rev.shape
     cin = model.embed.in_channels
-    pm = p.masked_fill(rev, 2.0).view(B, -1)
-    kk = max(1, min(k, int((~rev).sum((1, 2)).min())))
+    valid = torch.ones_like(rev) if mask is None else mask
+    pm = p.masked_fill(rev | ~valid, 2.0).view(B, -1)
+    kk = max(1, min(k, int((valid & ~rev).sum((1, 2)).min())))
     cand = pm.topk(kk, 1, largest=False).indices                              # (B, kk)
-    dm = dream(model, st_pre, rev, counts, M, n, rounds, amp)                 # (B, n, H, W)
+    dm = dream(model, st_pre, rev, counts, M, n, rounds, amp, mask)           # (B, n, H, W)
     N = B * kk * n                                                            # imagined boards, ordered (b, cand, dream)
     ex = lambda t: t.view(B, 1, 1, H, W).expand(B, kk, n, H, W).reshape(N, H, W)
     mi = dm.unsqueeze(1).expand(B, kk, n, H, W).reshape(N, H, W)
     r0, c0 = ex(rev), ex(counts)
+    v0 = None if mask is None else ex(mask)
+    Mn = M if not torch.is_tensor(M) or M.dim() == 0 else M.repeat_interleave(kk * n, 0)
     click = torch.zeros(N, H * W, dtype=torch.bool, device=rev.device)
     click.scatter_(1, cand.view(B, kk, 1).expand(B, kk, n).reshape(N, 1), True)
     click = click.view(N, H, W)
     safe = ~(click & mi).any((1, 2))
     cd = F.conv2d(mi.float().unsqueeze(1), _nbr_kernel(rev.device), padding=1).squeeze(1).round().long()
     ci = torch.where(r0, c0, cd)
-    r1 = flood(r0 | (click & ~mi), mi, ci)
+    r1 = flood(r0 | (click & ~mi), mi, ci, v0)
     s1 = [t.repeat_interleave(kk * n, 0) for t in st]
-    x1 = enc(cin, r1, ci, M)
+    x1 = enc(cin, r1, ci, Mn, None, v0)
     with autocast(amp):
         for _ in range(S):
             s1, _ = model.segment(s1, x1)
-    v = torch.sigmoid(vhead(value_features(model.readout(s1), r1, M)))
-    v = torch.where((~r1 & ~mi).sum((1, 2)) == 0, torch.ones_like(v), v)    # the dream is cleared: a win
+    v = torch.sigmoid(vhead(value_features(model.readout(s1), r1, Mn, v0)))
+    left = ~r1 & ~mi if v0 is None else v0 & ~r1 & ~mi
+    v = torch.where(left.sum((1, 2)) == 0, torch.ones_like(v), v)            # the dream is cleared: a win
     sf = safe.view(B, kk, n).float()
     vbar = (v.view(B, kk, n) * sf).sum(2) / sf.sum(2).clamp(min=1)
     score = (1 - pm.gather(1, cand)) * vbar
@@ -360,29 +404,33 @@ class HRM(Core):
             raise ValueError('h_scale > 1 needs head_reads_l: a coarse zH alone has no per-cell output')
         s.H, s.L = Reasoner(d, blocks), Reasoner(d, blocks)
 
-    def init_state(s, B, H, W):
-        zH, zL = super().init_state(B, -(-H // s.hs), -(-W // s.hs))[0], super().init_state(B, H, W)[1]
-        return [zH, zL]
+    def init_state(s, B, H, W, mask=None):
+        mH = None if mask is None else down_mask(mask.reshape(B, 1, H, W).float(), s.hs)
+        zH = super().init_state(B, -(-H // s.hs), -(-W // s.hs), mH)[0]
+        return [zH, super().init_state(B, H, W, mask)[1]]
 
-    def down(s, z):                                           # full -> coarse grid (mean over hs x hs patches)
-        return down(z, s.hs)
+    def down(s, z, m=None):                                   # full -> coarse grid (mean over on-board cells of
+        return down(z, s.hs, m)                               # each hs x hs patch)
 
     def up(s, z, H, W):                                       # coarse -> full grid (copy each patch value)
         return up(z, s.hs, H, W)
 
-    def segment(s, state, x):
+    def segment(s, state, x, mask=None):
+        """mask: the board's cells (see models_common); default: read from x. Blocks keep every state 0 off it."""
         zH, zL = state
         H, W = x.shape[-2:]
+        m = input_mask(x, mask)
+        mH = down_mask(m, s.hs)
         xe = s.embed(x)
         k = s.T if s.full_grad else 1                           # L-steps of the last cycle that get gradients
         with torch.no_grad():
             for i in range(s.N * s.T - k):
-                zL = s.L(zL, s.up(zH, H, W) + xe)
+                zL = s.L(zL, s.up(zH, H, W) + xe, m)
                 if (i + 1) % s.T == 0:
-                    zH = s.H(zH, s.down(zL))
+                    zH = s.H(zH, s.down(zL, m), mH)
         for _ in range(k):
-            zL = s.L(zL, s.up(zH, H, W) + xe)
-        zH = s.H(zH, s.down(zL))
+            zL = s.L(zL, s.up(zH, H, W) + xe, m)
+        zH = s.H(zH, s.down(zL, m), mH)
         return [zH, zL], s.head(s.readout([zH, zL])).squeeze(1)
 
     def readout(s, state):

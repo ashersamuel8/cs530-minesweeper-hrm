@@ -1,4 +1,4 @@
-"""Package training code and frozen release; omit historical checkpoints/runs."""
+"""Package training code (with the main agent code in agent_code/) and frozen release; omit historical checkpoints/runs."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -19,9 +19,13 @@ def package(out):
                 and not path.name.startswith(".DS_Store")):
                 files.append(path)
     files.append(ROOT/"third_party/PGMS-CSPStrategy.tar.gz")
+    agent=ROOT.parent/"3_code_and_results"/"code"         # the main agent code, imported via code/agent_code.py
+    agent_files=[agent/n for n in ("minesweeper_rm.py","models_common.py","trm.py","prop.py")]
     with tarfile.open(out,"w:gz") as archive:
         for path in sorted(files):
             archive.add(path,arcname=str(Path("minesweeper_masked")/path.relative_to(ROOT)),recursive=False)
+        for path in agent_files:
+            archive.add(path,arcname=str(Path("minesweeper_masked")/"agent_code"/path.name),recursive=False)
     digest=hashlib.sha256(out.read_bytes()).hexdigest()
     Path(str(out)+".sha256").write_text(f"{digest}  {out.name}\n")
     print(f"{out}: {out.stat().st_size/1024**2:.1f} MiB, sha256={digest}")

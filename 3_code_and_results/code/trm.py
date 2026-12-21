@@ -12,7 +12,7 @@ the answer only through a patch average; y_input=1 at z_scale=1 is the matching 
 """
 import torch
 
-from models_common import Core, Reasoner, down, up
+from models_common import Core, Reasoner, down, down_mask, input_mask, up
 
 
 class TRM(Core):
@@ -24,22 +24,26 @@ class TRM(Core):
         s.y_input = z_scale > 1 if y_input is None else bool(y_input)    # default: on exactly when z is coarse
         s.net = Reasoner(d, blocks)
 
-    def init_state(s, B, H, W):                               # y at full resolution, z on the coarse grid
-        return [super().init_state(B, H, W)[0], super().init_state(B, -(-H // s.zs), -(-W // s.zs))[1]]
+    def init_state(s, B, H, W, mask=None):                    # y at full resolution, z on the coarse grid
+        mz = None if mask is None else down_mask(mask.reshape(B, 1, H, W).float(), s.zs)
+        return [super().init_state(B, H, W, mask)[0], super().init_state(B, -(-H // s.zs), -(-W // s.zs), mz)[1]]
 
-    def recursion(s, y, z, xe):
+    def recursion(s, y, z, xe, m, mz):
         H, W = y.shape[-2:]
-        ctx = down(y + xe, s.zs)                              # y is fixed during the latent updates
+        ctx = down(y + xe, s.zs, m)                           # y is fixed during the latent updates
         for _ in range(s.n):
-            z = s.net(z, ctx)
+            z = s.net(z, ctx, mz)
         zy = up(z, s.zs, H, W)
-        return s.net(y, zy + xe if s.y_input else zy), z
+        return s.net(y, zy + xe if s.y_input else zy, m), z
 
-    def segment(s, state, x):
+    def segment(s, state, x, mask=None):
+        """mask: the board's cells (see models_common); default: read from x. Blocks keep every state 0 off it."""
         y, z = state
+        m = input_mask(x, mask)
+        mz = down_mask(m, s.zs)
         xe = s.embed(x)
         with torch.no_grad():
             for _ in range(s.T - 1):
-                y, z = s.recursion(y, z, xe)
-        y, z = s.recursion(y, z, xe)                          # full backprop through the last recursion
+                y, z = s.recursion(y, z, xe, m, mz)
+        y, z = s.recursion(y, z, xe, m, mz)                   # full backprop through the last recursion
         return [y, z], s.head(y).squeeze(1)

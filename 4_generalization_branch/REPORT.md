@@ -45,7 +45,7 @@ log, a rerun of the classical solvers, speed benchmarks, and the trained models.
 - **Classical reruns:** they use the same first-click-safe rule. CSP also opens in a corner; Equation and SinglePoint
   open on a random cell.
 
-## 3. The agents ([`code/minesweeper_rm.py`](code/minesweeper_rm.py))
+## 3. The agents ([`../3_code_and_results/code/minesweeper_rm.py`](../3_code_and_results/code/minesweeper_rm.py))
 
 **Shared by HRM and TRM**
 - **Input:** 12 values per cell (one for each number 0-8, plus covered, on-board, and the board's remaining mine
@@ -270,6 +270,8 @@ about 180× faster than HRM medium running on a T4.
 
 ## 8. How to reproduce
 
+The agent code is the main project's (`../3_code_and_results/code/`); run these from that folder's parent.
+
 ```bash
 # train (any GPU or CPU); see --help for all options
 python code/minesweeper_rm.py train --arch hrm --name hrm_medium --d 192 --blocks 4 --lr 6e-4 --minutes 300 --out out
@@ -288,11 +290,11 @@ All (Commit)**. Each notebook's first cell has step-by-step instructions.
 ## 9. Files
 
 - **`code/`**
-  - `minesweeper_rm.py`: the current script. Environment, HRM and TRM, training (including resume), evaluation.
+  - The agent itself (environment, HRM, TRM, propagation net, training, evaluation) is the main project's
+    [`../3_code_and_results/code/`](../3_code_and_results/code/), which also has the Kaggle notebooks, the tools
+    that build and test them, and the speed benchmarks. `code/agent_code.py` makes this folder's scripts import it.
+  - `train_masked.py`, `masked_minesweeper.py`, `random_boards/`: training and evaluation on boards of any shape.
   - `hrm_minesweeper_cpu_prototype.py`: the first CPU prototype.
-  - `notebooks/`: the three Kaggle notebooks (30-minute HRM vs TRM; 5-hour large vs medium; two-session continuation).
-  - `tools/`: the scripts that build those notebooks, local test harnesses that simulate the Kaggle runs, and the
-    speed benchmarks.
   - `classical_benchmark/`: the Java timing harness for the 2001 solvers.
 - **`results/`**
   - `01`: CPU prototype.
@@ -303,7 +305,7 @@ All (Commit)**. Each notebook's first cell has step-by-step instructions.
   - `06`: speed measurements.
 - **`checkpoints/`:** all five trained models, full archive only. Load one with `minesweeper_rm.py eval --ckpt ...`.
   The prototype checkpoint is a plain state dict for `hrm_minesweeper_cpu_prototype.HRM()`. That script reads
-  command-line arguments when imported; `code/tools/bench_speed.py` shows how to load it.
+  command-line arguments when imported; `../3_code_and_results/code/tools/bench_speed.py` shows how to load it.
 - **`third_party/`:** the unmodified GPL code for the classical solvers, plus source links.
 
 ## 10. Caveats
