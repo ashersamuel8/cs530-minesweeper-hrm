@@ -60,7 +60,7 @@ its depth of computation.
 Files: this script (environment, HRM, training, evaluation, CLI), models_common.py (shared blocks), trm.py (TRM),
 prop.py (propagation network) and ff.py (feed-forward baseline). Keep the five files in the same folder.
 """
-import argparse, contextlib, copy, json, math, os, time
+import argparse, contextlib, copy, json, math, os, shutil, time
 import torch, torch.nn as nn, torch.nn.functional as F
 
 from models_common import Core, Reasoner, down, down_mask, input_mask, up
@@ -740,23 +740,79 @@ def train(a):
             vopt.load_state_dict(stt['vopt'])
         replay = ValueReplay(a.value_buffer, 2 * cfg['d'] + 2, dev)
     t_train, it, upd, loss_ema, curve, final, ttc = 0.0, 0, 0, None, list(ck0.get('curve', [])) if ck0 else [], {}, []
+    best_score, rollbacks, bad_batches = -1.0, 0, 0
     if stt is not None:
         ema.load_state_dict(stt['ema'])
         opt.load_state_dict(stt['opt'])
         scaler.load_state_dict(stt['scaler'])
         t_train, it, upd, curve, next_eval = stt['t_train'], stt['it'], stt['upd'], stt['curve'], stt['next_eval']
+        best_score, rollbacks = stt.get('best_score', -1.0), stt.get('rollbacks', 0)
     plan = f"{a.updates:,} updates" if a.updates > 0 else f"{a.minutes} min"
     log(f"{name}: {cfg['arch'].upper()} cfg {cfg}  params {nparams:,}  device {gpu}  budget {plan}  "
         f"segments {a.segments}  lr {a.lr}" + (f"  | starting from {prev['init']} ({prev['updates']:,} updates)"
                                                if prev['init'] else '')
         + (f"  | RESUMED at {upd:,} updates" if stt is not None else ''))
 
-    pools = [Pool(W, H, M, max(1, int(B * a.batch_scale)), k, model, dev, a.p_agent, a.recover)
-             for W, H, M, B, k, _ in TRAIN_SPECS]
-    for q in pools:
+    def make_pool(i):                                         # a fresh batch of games of TRAIN_SPECS[i]'s size
+        W, H, M, B, k, _ = TRAIN_SPECS[i]
+        q = Pool(W, H, M, max(1, int(B * a.batch_scale)), k, model, dev, a.p_agent, a.recover)
         q.replay = replay
+        return q
+
+    pools = [make_pool(i) for i in range(len(TRAIN_SPECS))]
     probs = torch.tensor([s[-1] for s in TRAIN_SPECS])
     sd = lambda net, dt: {k: v.detach().to(dt).cpu().contiguous() for k, v in net.state_dict().items()}
+
+    # NaN guard. A run can blow up to NaN weights and then train on them for hours (TRM, December 21: every learned
+    # weight NaN after 88k updates, every later checkpoint overwritten). Every --guard_every iterations, and after any
+    # non-finite loss, check the weights: if they are finite, remember them; if not, restore the last good copy,
+    # restart the games in progress (their carried latent states may be NaN too) and log it.
+    guarded = [model, ema] + ([vhead] if vhead is not None else [])
+    guarded_opts = [opt] + ([vopt] if vopt is not None else [])
+
+    def weights_finite():
+        return bool(torch.stack([torch.isfinite(t).all() for n in guarded for t in n.state_dict().values()
+                                 if t.is_floating_point()]).all())
+
+    def snapshot():                                           # deep copies: optimizers load state tensors without copying
+        return dict(nets=[copy.deepcopy(n.state_dict()) for n in guarded],
+                    opts=[copy.deepcopy(o.state_dict()) for o in guarded_opts],
+                    scaler=copy.deepcopy(scaler.state_dict()), upd=upd)
+
+    def restore(snap):
+        for n, s_ in zip(guarded, snap['nets']):
+            n.load_state_dict(s_)
+        for o, s_ in zip(guarded_opts, snap['opts']):
+            o.load_state_dict(copy.deepcopy(s_))
+        scaler.load_state_dict(snap['scaler'])
+
+    def guard(bad_pool=None):
+        """Check the weights. bad_pool: index of the pool whose batch just gave a non-finite loss."""
+        nonlocal good, rollbacks, bad_batches, pools
+        if weights_finite():
+            if bad_pool is None:
+                good = snapshot()
+            else:                                             # the scaler skipped that step; this pool's games may
+                bad_batches += 1                              # carry NaN latent states, so start them afresh
+                pools[bad_pool] = make_pool(bad_pool)
+                q = pools[bad_pool]
+                log(f"  [guard] non-finite loss at update {upd} (weights still finite): restarted the "
+                    f"{q.W}x{q.H} games ({bad_batches} so far)")
+            return
+        rollbacks += 1
+        restore(good)
+        pools = [make_pool(i) for i in range(len(pools))]
+        if replay is not None:                                # it may hold NaN features from the broken weights
+            replay.n = replay.i = 0
+        log(f"  [guard] NON-FINITE WEIGHTS at update {upd}: rolled back to update {good['upd']} "
+            f"and restarted all games (rollback {rollbacks} of at most {a.max_rollbacks})")
+        if rollbacks > a.max_rollbacks:
+            raise SystemExit(f'{name}: weights went non-finite {rollbacks} times; stopping. The last saved '
+                             f'checkpoints ({name}.pt, {name}_best.pt) predate the failures.')
+
+    if not weights_finite():
+        raise SystemExit('the starting weights are not finite (NaN or inf): nothing to train from')
+    good = snapshot()
 
     def progress():                                           # fraction of this phase's budget used
         return min(upd / a.updates, 1.0) if a.updates > 0 else min(t_train / budget, 1.0)
@@ -782,7 +838,7 @@ def train(a):
         if partial:                                           # (the critic's replay buffer is not saved: it refills)
             atomic_save(dict(cfg=cfg, prev=prev, model=sd(model, torch.float32), ema=sd(ema, torch.float32),
                              opt=opt.state_dict(), scaler=scaler.state_dict(), t_train=t_train, it=it, upd=upd,
-                             curve=curve, next_eval=next_eval, **extra,
+                             curve=curve, next_eval=next_eval, best_score=best_score, rollbacks=rollbacks, **extra,
                              **(dict(vopt=vopt.state_dict()) if vopt is not None else {})), state_path)
         dump(use, partial)
 
@@ -793,7 +849,8 @@ def train(a):
     torch.backends.cudnn.benchmark = amp
     while progress() < 1.0:
         t0 = time.time()
-        p = pools[int(torch.multinomial(probs, 1))]
+        pi = int(torch.multinomial(probs, 1))
+        p = pools[pi]
         p.advance(model, a.thr)
         x = enc(cin, p.rev, p.counts, p.M).contiguous(memory_format=cl)
         w = (~p.rev).float() * (0.25 + 0.75 * frontier(p.rev).float())   # frontier cells weigh 4x interior ones
@@ -857,10 +914,15 @@ def train(a):
         p.pm = torch.sigmoid(logits.detach().float())
         it += 1
         l = bce.item()                                        # logged loss stays the BCE, comparable across runs
-        loss_ema = l if loss_ema is None else 0.98 * loss_ema + 0.02 * l
+        bad = not math.isfinite(l)
+        if bad or (a.guard_every > 0 and it % a.guard_every == 0):
+            guard(pi if bad else None)
+        if math.isfinite(l):                                  # one NaN batch must not poison the running average
+            loss_ema = l if loss_ema is None else 0.98 * loss_ema + 0.02 * l
         if a.consistency_weight > 0:
             e_ = energy.item()
-            energy_ema = e_ if energy_ema is None else 0.98 * energy_ema + 0.02 * e_
+            if math.isfinite(e_):
+                energy_ema = e_ if energy_ema is None else 0.98 * energy_ema + 0.02 * e_
         t_train += time.time() - t0
         if it % a.log_every == 0:
             if a.p_agent <= 0:
@@ -879,6 +941,7 @@ def train(a):
                    else f"value - (buffer {replay.n}, training starts at {a.value_batch})  ") +
                 f"{it / max(t_train, 1e-9):.2f} it/s  ({100 * progress():.1f}% of budget){agent}")
         if (upd if by_upd else t_train) >= next_eval and progress() < 1.0:   # learning-curve point (not training time)
+            guard()                                           # never evaluate or save broken weights
             torch.backends.cudnn.benchmark = False             # live weights: EMA lag would penalise the slower model
             pt = dict(train_min=round(prev['minutes'] + t_train / 60, 2), updates=prev['updates'] + upd, iters=it,
                       phase=2 if prev['init'] else 1)
@@ -888,9 +951,18 @@ def train(a):
                 log('  [curve] ' + fmt(bname, r))
             curve.append(pt)
             next_eval += step_eval
+            score = sum(pt[bname] for bname, *_ in QUICK) / len(QUICK)
+            improved = score > best_score
+            best_score = max(best_score, score)
             save('ema', True)
+            if improved:                                      # a copy later curve points can't overwrite
+                shutil.copyfile(os.path.join(a.out, f'{name}.pt'), os.path.join(a.out, f'{name}_best.pt'))
+                log(f"  [curve] best so far (mean win rate {100 * score:.1f}%): saved {name}_best.pt")
             torch.backends.cudnn.benchmark = amp
     torch.backends.cudnn.benchmark = False
+    guard()                                                   # the final pick and evaluation get finite weights
+    if rollbacks or bad_batches:
+        log(f"  [guard] this run: {rollbacks} rollbacks, {bad_batches} non-finite batches skipped")
 
     log(f"training done: {it} iterations, {upd} updates in {t_train / 60:.1f} min")
     score = {}                                                # keep whichever weights play better: EMA or live
@@ -1037,6 +1109,10 @@ def main():
     t.add_argument('--no_ttc', action='store_true', help='skip the test-time (segments / threshold) comparison')
     t.add_argument('--ttc_scale', type=float, default=1.0, help='scale games and time caps of the test-time comparison')
     t.add_argument('--log_every', type=int, default=50)
+    t.add_argument('--guard_every', type=int, default=100,
+                   help='NaN guard: check the weights every N iterations (and after any non-finite loss); keep the '
+                        'last finite copy and roll back to it if they break (0 = only after non-finite losses)')
+    t.add_argument('--max_rollbacks', type=int, default=20, help='stop the run after this many rollbacks')
     t.add_argument('--seed', type=int, default=0)
     t.add_argument('--consistency_weight', type=float, default=0.0,
                    help='add this times the rule energy (clue sums, mine count) to each segment loss (0 = off). '
