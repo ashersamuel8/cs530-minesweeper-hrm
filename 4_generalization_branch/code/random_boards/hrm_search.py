@@ -111,6 +111,10 @@ class Search:
         return baseline if choice is None else choice
 
     def proven_click(self, observation, baseline):
+        safe = self.deduced_safe(observation)
+        return next(cells(safe), None) if not (safe & (1 << baseline)) else baseline
+
+    def deduced_safe(self, observation):
         covered, clues = self.constraints(observation)
         rules = clues + [(covered, self.total)]
         known_mines = 0
@@ -139,7 +143,7 @@ class Search:
             if safe or not forced:
                 break
             known_mines |= forced
-        return next(cells(safe), None) if not (safe & (1 << baseline)) else baseline
+        return safe
 
     def reveal(self, observation, cell, mines):
         visible = dict(observation)

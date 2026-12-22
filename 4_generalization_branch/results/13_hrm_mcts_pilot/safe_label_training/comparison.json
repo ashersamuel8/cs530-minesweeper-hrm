@@ -1,0 +1,134 @@
+{
+  "games": 240,
+  "gains": 4,
+  "losses": 6,
+  "delta_ci95": [
+    -0.036885245901639344,
+    0.01694915254237288
+  ],
+  "original": {
+    "wins": 61,
+    "fatal_decisions": {
+      "guess": 131,
+      "confident_batch": 45,
+      "confident_single": 3
+    },
+    "audit": {
+      "guess": {
+        "sampled_states": 219,
+        "states_with_proven_safe": 111,
+        "solved_states": 213,
+        "clicked_cells": 213,
+        "clicked_proven_mines": 1,
+        "states_clicking_proven_mines": 1,
+        "guesses_missing_proven_safe": 17,
+        "guesses_above_minimum_risk": 22,
+        "unresolved_states": 6
+      },
+      "confident": {
+        "sampled_states": 154,
+        "states_with_proven_safe": 150,
+        "solved_states": 150,
+        "clicked_cells": 1510,
+        "clicked_proven_mines": 0,
+        "states_clicking_proven_mines": 0,
+        "unresolved_states": 4
+      }
+    },
+    "minimum_risk_gaps": {
+      "states_without_proven_safe": 102,
+      "mean": 0.01679376874808358,
+      "median": 0.0,
+      "more_than_five_points": 12
+    }
+  },
+  "control": {
+    "wins": 70,
+    "fatal_decisions": {
+      "guess": 142,
+      "confident_batch": 26,
+      "confident_single": 2
+    },
+    "audit": {
+      "guess": {
+        "sampled_states": 230,
+        "states_with_proven_safe": 124,
+        "solved_states": 220,
+        "clicked_cells": 220,
+        "clicked_proven_mines": 0,
+        "states_clicking_proven_mines": 0,
+        "guesses_missing_proven_safe": 14,
+        "guesses_above_minimum_risk": 12,
+        "unresolved_states": 10
+      },
+      "confident": {
+        "sampled_states": 149,
+        "states_with_proven_safe": 139,
+        "solved_states": 139,
+        "clicked_cells": 1015,
+        "clicked_proven_mines": 0,
+        "states_clicking_proven_mines": 0,
+        "unresolved_states": 10
+      }
+    },
+    "minimum_risk_gaps": {
+      "states_without_proven_safe": 96,
+      "mean": 0.008919971969917544,
+      "median": 0.0,
+      "more_than_five_points": 9
+    },
+    "training": {
+      "step": 400,
+      "target_updates": 400,
+      "complete": true,
+      "best_validation_win_rate": 0.3402777777777778,
+      "elapsed_seconds": 39.71353262197226,
+      "loss": 0.4129565954208374
+    }
+  },
+  "safe_labels": {
+    "wins": 68,
+    "fatal_decisions": {
+      "guess": 143,
+      "confident_batch": 26,
+      "confident_single": 3
+    },
+    "audit": {
+      "guess": {
+        "sampled_states": 228,
+        "states_with_proven_safe": 118,
+        "solved_states": 219,
+        "clicked_cells": 219,
+        "clicked_proven_mines": 0,
+        "states_clicking_proven_mines": 0,
+        "guesses_missing_proven_safe": 14,
+        "guesses_above_minimum_risk": 14,
+        "unresolved_states": 9
+      },
+      "confident": {
+        "sampled_states": 143,
+        "states_with_proven_safe": 141,
+        "solved_states": 141,
+        "clicked_cells": 1146,
+        "clicked_proven_mines": 0,
+        "states_clicking_proven_mines": 0,
+        "unresolved_states": 2
+      }
+    },
+    "minimum_risk_gaps": {
+      "states_without_proven_safe": 101,
+      "mean": 0.0136522128710478,
+      "median": 0.0,
+      "more_than_five_points": 10
+    },
+    "training": {
+      "step": 400,
+      "target_updates": 400,
+      "complete": true,
+      "best_validation_win_rate": 0.3680555555555556,
+      "elapsed_seconds": 42.46522908518091,
+      "loss": 0.4151988923549652,
+      "safe_labels_since_start": 35748
+    }
+  }
+}

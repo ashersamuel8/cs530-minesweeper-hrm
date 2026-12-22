@@ -1,0 +1,459 @@
+{
+  "states": {
+    "guess": {
+      "sampled_states": 121,
+      "states_with_proven_safe": 57,
+      "solved_states": 118,
+      "clicked_cells": 118,
+      "clicked_proven_mines": 0,
+      "states_clicking_proven_mines": 0,
+      "guesses_missing_proven_safe": 11,
+      "guesses_above_minimum_risk": 13,
+      "unresolved_states": 3
+    },
+    "confident": {
+      "sampled_states": 99,
+      "unresolved_states": 9,
+      "states_with_proven_safe": 90,
+      "solved_states": 90,
+      "clicked_cells": 657,
+      "clicked_proven_mines": 0,
+      "states_clicking_proven_mines": 0
+    }
+  },
+  "minimum_risk_gaps": {
+    "states_without_proven_safe": 61,
+    "mean": 0.030474301330955956,
+    "median": 0.0,
+    "more_than_five_points": 6
+  },
+  "details": [
+    {
+      "id": "large_easy_structured_008_004",
+      "cell": 1306,
+      "hrm_probability": 0.07765743881464005,
+      "exact_risk": 0.0962962962962963,
+      "minimum_risk": 0.0962962962962963
+    },
+    {
+      "id": "large_extreme_growth_017_022",
+      "cell": 171,
+      "hrm_probability": 0.14354750514030457,
+      "exact_risk": 0.2676864244741874,
+      "minimum_risk": 0.2676864244741874
+    },
+    {
+      "id": "large_extreme_rectangle_018_023",
+      "cell": 925,
+      "hrm_probability": 0.250545859336853,
+      "exact_risk": 0.3333333333333333,
+      "minimum_risk": 0.29610115911485774
+    },
+    {
+      "id": "large_extreme_structured_012_011",
+      "cell": 1541,
+      "hrm_probability": 0.12896329164505005,
+      "exact_risk": 0.2375407545412203,
+      "minimum_risk": 0.14997671169073126
+    },
+    {
+      "id": "large_hard_growth_014_017",
+      "cell": 398,
+      "hrm_probability": 0.14535781741142273,
+      "exact_risk": 0.20463320463320464,
+      "minimum_risk": 0.20463320463320464
+    },
+    {
+      "id": "large_hard_rectangle_003_011",
+      "cell": 1365,
+      "hrm_probability": 0.19651763141155243,
+      "exact_risk": 0.22707736389684813,
+      "minimum_risk": 0.22707736389684813
+    },
+    {
+      "id": "large_medium_carving_005_010",
+      "cell": 651,
+      "hrm_probability": 0.058884695172309875,
+      "exact_risk": 0.1324722239724445,
+      "minimum_risk": 0.10483271375464684
+    },
+    {
+      "id": "large_medium_growth_000_013",
+      "cell": 148,
+      "hrm_probability": 0.08122775703668594,
+      "exact_risk": 0.4444444444444444,
+      "minimum_risk": 0.1111111111111111
+    },
+    {
+      "id": "medium_easy_carving_013_019",
+      "cell": 96,
+      "hrm_probability": 0.04385456070303917,
+      "exact_risk": 0.06550218340611354,
+      "minimum_risk": 0.06550218340611354
+    },
+    {
+      "id": "medium_extreme_carving_001_006",
+      "cell": 682,
+      "hrm_probability": 0.16545821726322174,
+      "exact_risk": 0.2961876832844575,
+      "minimum_risk": 0.2961876832844575
+    },
+    {
+      "id": "medium_extreme_structured_007_017",
+      "cell": 137,
+      "hrm_probability": 0.008847354911267757,
+      "exact_risk": 0.7352400482017294,
+      "minimum_risk": 0.09491836878931373
+    },
+    {
+      "id": "medium_hard_carving_007_023",
+      "cell": 903,
+      "hrm_probability": 0.16331195831298828,
+      "exact_risk": 0.2267080745341615,
+      "minimum_risk": 0.2267080745341615
+    },
+    {
+      "id": "medium_hard_growth_004_010",
+      "cell": 858,
+      "hrm_probability": 0.09773432463407516,
+      "exact_risk": 0.19281914893617022,
+      "minimum_risk": 0.19281914893617022
+    },
+    {
+      "id": "medium_hard_rectangle_005_022",
+      "cell": 704,
+      "hrm_probability": 0.18315489590168,
+      "exact_risk": 0.20637119113573407,
+      "minimum_risk": 0.20637119113573407
+    },
+    {
+      "id": "medium_medium_rectangle_002_008",
+      "cell": 765,
+      "hrm_probability": 0.1388116478919983,
+      "exact_risk": 0.13615250942507068,
+      "minimum_risk": 0.13615250942507068
+    },
+    {
+      "id": "small_easy_carving_012_009",
+      "cell": 30,
+      "hrm_probability": 0.11676400154829025,
+      "exact_risk": 0.5,
+      "minimum_risk": 0.07692307692307693
+    },
+    {
+      "id": "small_easy_rectangle_010_023",
+      "cell": 48,
+      "hrm_probability": 0.0819595456123352,
+      "exact_risk": 0.04054054054054054,
+      "minimum_risk": 0.04054054054054054
+    },
+    {
+      "id": "small_extreme_carving_006_023",
+      "cell": 34,
+      "hrm_probability": 0.054098695516586304,
+      "exact_risk": 0.29245283018867924,
+      "minimum_risk": 0.29245283018867924
+    },
+    {
+      "id": "small_extreme_growth_004_016",
+      "cell": 189,
+      "hrm_probability": 0.1766715943813324,
+      "exact_risk": 0.27976190476190477,
+      "minimum_risk": 0.27976190476190477
+    },
+    {
+      "id": "small_extreme_rectangle_018_023",
+      "cell": 187,
+      "hrm_probability": 0.22439517080783844,
+      "exact_risk": 0.22888141678407312,
+      "minimum_risk": 0.1757216851482275
+    },
+    {
+      "id": "small_extreme_structured_011_012",
+      "cell": 215,
+      "hrm_probability": 0.17838266491889954,
+      "exact_risk": 0.2441860465116279,
+      "minimum_risk": 0.2441860465116279
+    },
+    {
+      "id": "small_hard_carving_014_010",
+      "cell": 107,
+      "hrm_probability": 0.056861549615859985,
+      "exact_risk": 0.18238993710691823,
+      "minimum_risk": 0.18238993710691823
+    },
+    {
+      "id": "small_hard_rectangle_018_006",
+      "cell": 140,
+      "hrm_probability": 0.19528697431087494,
+      "exact_risk": 0.22602739726027396,
+      "minimum_risk": 0.22602739726027396
+    },
+    {
+      "id": "small_hard_structured_016_007",
+      "cell": 95,
+      "hrm_probability": 0.18227991461753845,
+      "exact_risk": 0.2652097902097902,
+      "minimum_risk": 0.1660839160839161
+    },
+    {
+      "id": "large_extreme_carving_010_004",
+      "cell": 1112,
+      "hrm_probability": 0.1200256198644638,
+      "exact_risk": 0.25203252032520324,
+      "minimum_risk": 0.25203252032520324
+    },
+    {
+      "id": "large_extreme_growth_013_015",
+      "cell": 731,
+      "hrm_probability": 0.057918086647987366,
+      "exact_risk": 0.2759615384615385,
+      "minimum_risk": 0.2759615384615385
+    },
+    {
+      "id": "large_extreme_rectangle_002_000",
+      "cell": 1126,
+      "hrm_probability": 0.007176882121711969,
+      "exact_risk": 0.14875717017208412,
+      "minimum_risk": 0.14875717017208412
+    },
+    {
+      "id": "large_extreme_structured_003_003",
+      "cell": 1099,
+      "hrm_probability": 0.20149880647659302,
+      "exact_risk": 0.2980132450331126,
+      "minimum_risk": 0.2980132450331126
+    },
+    {
+      "id": "large_hard_rectangle_007_021",
+      "cell": 1527,
+      "hrm_probability": 0.2067338526248932,
+      "exact_risk": 0.23193166885676741,
+      "minimum_risk": 0.23193166885676741
+    },
+    {
+      "id": "large_hard_structured_018_008",
+      "cell": 2133,
+      "hrm_probability": 0.18787656724452972,
+      "exact_risk": 0.21492204899777284,
+      "minimum_risk": 0.21492204899777284
+    },
+    {
+      "id": "medium_extreme_rectangle_003_021",
+      "cell": 122,
+      "hrm_probability": 0.11616110056638718,
+      "exact_risk": 0.1111111111111111,
+      "minimum_risk": 0.1111111111111111
+    },
+    {
+      "id": "medium_hard_carving_009_006",
+      "cell": 454,
+      "hrm_probability": 0.13139596581459045,
+      "exact_risk": 0.19415807560137457,
+      "minimum_risk": 0.19415807560137457
+    },
+    {
+      "id": "medium_hard_rectangle_019_003",
+      "cell": 324,
+      "hrm_probability": 0.16640430688858032,
+      "exact_risk": 0.06901639425976602,
+      "minimum_risk": 0.038406133018308336
+    },
+    {
+      "id": "medium_medium_growth_015_020",
+      "cell": 33,
+      "hrm_probability": 0.040616776794195175,
+      "exact_risk": 0.05771365149833518,
+      "minimum_risk": 0.05771365149833518
+    },
+    {
+      "id": "medium_medium_rectangle_012_022",
+      "cell": 351,
+      "hrm_probability": 0.1388116478919983,
+      "exact_risk": 0.1348314606741573,
+      "minimum_risk": 0.1348314606741573
+    },
+    {
+      "id": "small_extreme_carving_004_001",
+      "cell": 72,
+      "hrm_probability": 0.17838266491889954,
+      "exact_risk": 0.2727272727272727,
+      "minimum_risk": 0.2727272727272727
+    },
+    {
+      "id": "small_hard_carving_005_003",
+      "cell": 191,
+      "hrm_probability": 0.15469497442245483,
+      "exact_risk": 0.2237442922374429,
+      "minimum_risk": 0.2237442922374429
+    },
+    {
+      "id": "small_hard_rectangle_006_004",
+      "cell": 165,
+      "hrm_probability": 0.18111833930015564,
+      "exact_risk": 0.20454545454545456,
+      "minimum_risk": 0.20454545454545456
+    },
+    {
+      "id": "small_medium_rectangle_018_019",
+      "cell": 20,
+      "hrm_probability": 0.16371266543865204,
+      "exact_risk": 0.14492753623188406,
+      "minimum_risk": 0.14492753623188406
+    },
+    {
+      "id": "small_medium_structured_014_000",
+      "cell": 198,
+      "hrm_probability": 0.12549343705177307,
+      "exact_risk": 0.11801242236024845,
+      "minimum_risk": 0.11801242236024845
+    },
+    {
+      "id": "large_extreme_carving_015_022",
+      "cell": 535,
+      "hrm_probability": 0.12940272688865662,
+      "exact_risk": 0.2837465564738292,
+      "minimum_risk": 0.2837465564738292
+    },
+    {
+      "id": "large_extreme_rectangle_011_008",
+      "cell": 1536,
+      "hrm_probability": 0.21518577635288239,
+      "exact_risk": 0.2617363344051447,
+      "minimum_risk": 0.2617363344051447
+    },
+    {
+      "id": "large_extreme_structured_018_024",
+      "cell": 962,
+      "hrm_probability": 0.2520156800746918,
+      "exact_risk": 0.3333333333333333,
+      "minimum_risk": 0.29906542056074764
+    },
+    {
+      "id": "large_hard_growth_018_020",
+      "cell": 188,
+      "hrm_probability": 0.0586685985326767,
+      "exact_risk": 0.17966593484051702,
+      "minimum_risk": 0.15236427320490367
+    },
+    {
+      "id": "large_medium_carving_005_001",
+      "cell": 651,
+      "hrm_probability": 0.059101540595293045,
+      "exact_risk": 0.13295880149812733,
+      "minimum_risk": 0.13295880149812733
+    },
+    {
+      "id": "large_medium_growth_019_001",
+      "cell": 1402,
+      "hrm_probability": 0.10913478583097458,
+      "exact_risk": 0.17062314540059348,
+      "minimum_risk": 0.17062314540059348
+    },
+    {
+      "id": "large_medium_rectangle_016_013",
+      "cell": 1032,
+      "hrm_probability": 0.13017480075359344,
+      "exact_risk": 0.12511671335200747,
+      "minimum_risk": 0.12511671335200747
+    },
+    {
+      "id": "large_medium_structured_010_013",
+      "cell": 1128,
+      "hrm_probability": 0.12896329164505005,
+      "exact_risk": 0.12213740458015267,
+      "minimum_risk": 0.12213740458015267
+    },
+    {
+      "id": "medium_easy_growth_018_014",
+      "cell": 203,
+      "hrm_probability": 0.07396338135004044,
+      "exact_risk": 0.04878048780487805,
+      "minimum_risk": 0.04878048780487805
+    },
+    {
+      "id": "medium_extreme_carving_009_006",
+      "cell": 330,
+      "hrm_probability": 0.16885694861412048,
+      "exact_risk": 0.2781954887218045,
+      "minimum_risk": 0.2781954887218045
+    },
+    {
+      "id": "medium_extreme_growth_012_015",
+      "cell": 216,
+      "hrm_probability": 0.1672186702489853,
+      "exact_risk": 0.25050778605280977,
+      "minimum_risk": 0.25050778605280977
+    },
+    {
+      "id": "medium_extreme_rectangle_019_001",
+      "cell": 238,
+      "hrm_probability": 0.23005375266075134,
+      "exact_risk": 0.29045643153526973,
+      "minimum_risk": 0.29045643153526973
+    },
+    {
+      "id": "medium_extreme_structured_006_013",
+      "cell": 638,
+      "hrm_probability": 0.22202466428279877,
+      "exact_risk": 0.275,
+      "minimum_risk": 0.275
+    },
+    {
+      "id": "medium_hard_carving_017_005",
+      "cell": 475,
+      "hrm_probability": 0.08479540795087814,
+      "exact_risk": 0.23872679045092837,
+      "minimum_risk": 0.23872679045092837
+    },
+    {
+      "id": "medium_hard_structured_018_006",
+      "cell": 707,
+      "hrm_probability": 0.11981948465108871,
+      "exact_risk": 0.23076923076923078,
+      "minimum_risk": 0.23076923076923078
+    },
+    {
+      "id": "medium_medium_carving_017_006",
+      "cell": 87,
+      "hrm_probability": 0.04629189893603325,
+      "exact_risk": 0.16541565299946598,
+      "minimum_risk": 0.14205186020293123
+    },
+    {
+      "id": "small_extreme_growth_006_024",
+      "cell": 218,
+      "hrm_probability": 0.21190567314624786,
+      "exact_risk": 0.2911392405063291,
+      "minimum_risk": 0.2911392405063291
+    },
+    {
+      "id": "small_hard_carving_009_006",
+      "cell": 120,
+      "hrm_probability": 0.20165598392486572,
+      "exact_risk": 0.24193548387096775,
+      "minimum_risk": 0.2
+    },
+    {
+      "id": "small_hard_growth_016_023",
+      "cell": 80,
+      "hrm_probability": 0.08479540795087814,
+      "exact_risk": 0.18226600985221675,
+      "minimum_risk": 0.18226600985221675
+    },
+    {
+      "id": "small_hard_structured_002_013",
+      "cell": 31,
+      "hrm_probability": 0.46529632806777954,
+      "exact_risk": 0.5,
+      "minimum_risk": 0.5
+    },
+    {
+      "id": "small_medium_rectangle_004_007",
+      "cell": 156,
+      "hrm_probability": 0.14475227892398834,
+      "exact_risk": 0.13291139240506328,
+      "minimum_risk": 0.13291139240506328
+    }
+  ]
+}

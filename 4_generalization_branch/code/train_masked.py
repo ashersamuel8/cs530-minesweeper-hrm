@@ -28,12 +28,12 @@ import torch
 
 import agent_code  # puts the main agent code (3_code_and_results/code) on sys.path
 from minesweeper_rm import build, autocast, make_scaler, enc, policy_clicks, flood
-from masked_minesweeper import Pool, pack, masked_loss, won
+from masked_minesweeper import Pool, pack, masked_loss, posterior_targets, proven_safe_mask, proven_safe_targets, won
 from random_boards.generator import load_manifest
 from random_boards.protocol import TrainingSampler, verify_seal, sha
 from random_boards.benchmark import summarize, mask_interval
 from random_boards.hrm_search import Search
-from random_boards.one_step import choose_one_step
+from random_boards.one_step import choose_exact_risk, choose_one_step
 
 FORMAT = "masked-hrm-trm-v1"
 RECT_REASON = ("trained on rectangular boards whose mine densities include ~20.5%, inside the held-out 19-21% band; "
@@ -67,10 +67,36 @@ def selection(configs,games,limit):
 
 
 @torch.inference_mode()
+def reveal_proven_safe(board, configs, active, probes, success, proof_counts):
+    """Exhaust visible-clue deductions before the remaining model decisions."""
+    while len(active):
+        opened = board["rev"][active]
+        counts = board["counts"][active]
+        proven = proven_safe_mask([configs[i] for i in active.tolist()],opened,counts)
+        moves = proven.flatten(1).sum(1)
+        changed = (moves > 0).nonzero().flatten()
+        if not len(changed):
+            return
+        ids = active[changed]
+        mines = board["mines"][ids]
+        playable = board["mask"][ids]
+        if bool((proven[changed] & mines).any()):
+            raise RuntimeError("visible-clue proof selected a mine")
+        revealed = flood(opened[changed] | proven[changed],mines,counts[changed],playable)
+        board["rev"][ids] = revealed
+        probes[ids] += moves[changed]
+        proof_counts[ids,0] += 1
+        proof_counts[ids,1] += moves[changed]
+        complete = ~(playable & ~mines & ~revealed).flatten(1).any(1)
+        success[ids] = complete
+        active = ids[~complete]
+
+
 def play_records(model,configs,games,device,segments=2,threshold=.002,batch_size=8,cancel=None,
                  search_simulations=0,deduction_only=False,audit_clicks=False,single_click=False,
                  audit_calibration=False,deduction_first=False,trace_search=False,
-                 forced_starts=None,one_step=False):
+                 forced_starts=None,one_step=False,exact_risk=False,audit_constraints=False,
+                 batch_proven_safe=False,audit_fatal_guesses=False):
     model.eval()
     rows = []
     for start in range(0,len(games),batch_size):
@@ -93,12 +119,19 @@ def play_records(model,configs,games,device,segments=2,threshold=.002,batch_size
         success = won(b)
         lost = torch.zeros(B,dtype=torch.bool,device=device)
         probes = torch.zeros(B,dtype=torch.long,device=device)
+        if batch_proven_safe:
+            batch_configs = [configs[g["config_id"]] for g in chunk]
+            proof_counts = torch.zeros(B,2,dtype=torch.long,device=device)
         search_stats = ([collections.Counter() for _ in chunk]
-                        if search_simulations or deduction_only or one_step else None)
+                        if search_simulations or deduction_only or one_step or exact_risk else None)
         click_counts = torch.zeros(B,3,dtype=torch.long,device=device) if audit_clicks else None
         fatal_kind = torch.full((B,),-1,dtype=torch.long,device=device) if audit_clicks else None
         fatal_observations = {} if audit_clicks else None
         first_override = {} if trace_search else None
+        if audit_constraints:
+            samples = [{} for _ in chunk]
+            seen = [collections.Counter() for _ in chunk]
+            audit_rng = [random.Random(f'constraint-audit:{g["id"]}') for g in chunk]
         if audit_calibration:
             edges = sorted(set(CALIBRATION_EDGES) | {threshold})
             boundaries = torch.tensor(edges[1:-1],device=device)
@@ -108,6 +141,9 @@ def play_records(model,configs,games,device,segments=2,threshold=.002,batch_size
             if cancel and cancel():
                 raise InterruptedError("validation interrupted for checkpointing")
             idx = (~success & ~lost).nonzero().flatten()
+            if batch_proven_safe and len(idx):
+                reveal_proven_safe(b,batch_configs,idx,probes,success,proof_counts)
+                idx = (~success & ~lost).nonzero().flatten()
             if not len(idx):
                 break
             mask,rev,mi,counts = b["mask"][idx],b["rev"][idx],b["mines"][idx],b["counts"][idx]
@@ -131,7 +167,7 @@ def play_records(model,configs,games,device,segments=2,threshold=.002,batch_size
                     if not bool(mask[local,y,x]) or bool(rev[local,y,x]):
                         raise ValueError("forced first click must be covered and playable")
                     clicks[local,y,x] = True
-            if audit_clicks or search_stats is not None:
+            if audit_clicks or audit_constraints or search_stats is not None:
                 confident = ((probabilities < threshold) & mask & ~rev).flatten(1).sum(1)
             if search_stats is not None and not forced_turn:
                 guesses = confident == 0
@@ -149,14 +185,19 @@ def play_records(model,configs,games,device,segments=2,threshold=.002,batch_size
                                     f'{chunk[index]["id"]}:{probes[index].item()}')
                     if deduction_only:
                         choice,completed = search.deduce(observation,baseline),0
-                    elif one_step:
+                    elif one_step or exact_risk:
                         choice = search.proven_click(observation,baseline)
                         if choice is None:
-                            choice, evaluated = choose_one_step(search,observation,baseline,
-                                                                f'{chunk[index]["id"]}:{probes[index].item()}')
-                            search_stats[index]["lookahead_calls"] += 1
-                            search_stats[index]["lookahead_evaluated"] += int(evaluated)
-                            search_stats[index]["lookahead_changes"] += int(choice != baseline)
+                            if exact_risk:
+                                choice, evaluated = choose_exact_risk(search,observation,baseline)
+                                metric = "exact_risk"
+                            else:
+                                choice, evaluated = choose_one_step(search,observation,baseline,
+                                                                    f'{chunk[index]["id"]}:{probes[index].item()}')
+                                metric = "lookahead"
+                            search_stats[index][f"{metric}_calls"] += 1
+                            search_stats[index][f"{metric}_evaluated"] += int(evaluated)
+                            search_stats[index][f"{metric}_changes"] += int(choice != baseline)
                         else:
                             search_stats[index]["deduced"] += 1
                         completed = 0
@@ -184,6 +225,22 @@ def play_records(model,configs,games,device,segments=2,threshold=.002,batch_size
                         clicks[local,choice//w,choice%w] = True
             if bool((clicks & ~mask).any()):
                 raise RuntimeError("invalid action escaped masking")
+            if audit_constraints:
+                for local,(index,n_confident) in enumerate(zip(idx.tolist(),confident.tolist())):
+                    kind = "confident" if n_confident else "guess"
+                    seen[index][kind] += 1
+                    if audit_rng[index].randrange(seen[index][kind]):
+                        continue
+                    config = configs[chunk[index]["config_id"]]
+                    h,w = config["height"],config["width"]
+                    opened = rev[local,:h,:w]
+                    clicked = clicks[local,:h,:w]
+                    samples[index][kind] = dict(
+                        clues=list(zip(opened.flatten().nonzero().flatten().tolist(),
+                                       counts[local,:h,:w][opened].tolist())),
+                        clicks=list(zip(clicked.flatten().nonzero().flatten().tolist(),
+                                        probabilities[local,:h,:w][clicked].tolist())),
+                    )
             hit = (clicks & mi).flatten(1).any(1)
             if audit_calibration:
                 batch_index = clicks.nonzero(as_tuple=True)[0]
@@ -195,7 +252,8 @@ def play_records(model,configs,games,device,segments=2,threshold=.002,batch_size
                 kind = confident.clamp(max=1 if single_click else 2)
                 click_counts[idx,kind] += 1
                 fatal_kind[idx] = torch.where(hit,kind,fatal_kind[idx])
-                for local in (hit & (kind > 0)).nonzero().flatten().tolist():
+                captured = hit if audit_fatal_guesses else hit & (kind > 0)
+                for local in captured.nonzero().flatten().tolist():
                     index = int(idx[local])
                     config = configs[chunk[index]["config_id"]]
                     h,w = config["height"],config["width"]
@@ -222,6 +280,8 @@ def play_records(model,configs,games,device,segments=2,threshold=.002,batch_size
             decision_counts = click_counts.tolist()
         if audit_calibration:
             calibration_rows = calibration.reshape(B,bins,3).tolist()
+        if batch_proven_safe:
+            proof_rows = proof_counts.tolist()
         for i,g in enumerate(chunk):
             status = "win" if success[i] else "mine_loss" if lost[i] else "error"
             rows.append(dict(id=g["id"],config_id=g["config_id"],status=status,
@@ -238,6 +298,12 @@ def play_records(model,configs,games,device,segments=2,threshold=.002,batch_size
                 rows[-1]["calibration"] = calibration_rows[i]
             if trace_search and i in first_override:
                 rows[-1]["first_search_override"] = first_override[i]
+            if audit_constraints:
+                rows[-1]["constraint_samples"] = samples[i]
+                rows[-1]["constraint_decisions"] = dict(seen[i])
+            if batch_proven_safe:
+                passes, clicks = proof_rows[i]
+                rows[-1]["proof_closure"] = dict(passes=passes, clicks=clicks)
     model.train()
     return rows
 
@@ -286,12 +352,13 @@ def read_checkpoint(path,weights=None):
         info = dict(kind="masked",protocol_conforming=conf,
                     nonconforming_reason=None if conf else "warm-started from: "+init["nonconforming_reason"],
                     release_hash=ck["settings"]["release_hash"],segments=ck["settings"]["segments"],
-                    threshold=ck["settings"]["threshold"],step=ck["step"])
+                    threshold=ck["settings"]["threshold"],step=ck["step"],settings=ck["settings"])
         return ck["cfg"],{k:v.float() for k,v in ck["weights"].items()},info
     if "cfg" in ck and ("ema" in ck or "raw" in ck):
         use = weights or ck.get("use","ema")
         info = dict(kind="rectangle",protocol_conforming=False,nonconforming_reason=RECT_REASON,release_hash=None,
-                    segments=ck["S"],threshold=ck["thr"],step=ck["meta"]["updates"],weights=use)
+                    segments=ck["S"],threshold=ck["thr"],step=ck["meta"]["updates"],weights=use,
+                    settings=dict(segments=ck["S"],threshold=ck["thr"]))
         return ck["cfg"],{k:v.float() for k,v in ck[use].items()},info
     raise ValueError(f"{path}: neither a masked-training best.pt nor a minesweeper_rm.py checkpoint")
 
@@ -303,6 +370,10 @@ def train(a):
         raise ValueError("invalid training hyperparameters")
     if a.validation_games<0:
         raise ValueError("validation games must be nonnegative")
+    if a.safe_label_weight<0 or not math.isfinite(a.safe_label_weight):
+        raise ValueError("safe-label weight must be finite and nonnegative")
+    if a.posterior_label_weight<0 or not math.isfinite(a.posterior_label_weight):
+        raise ValueError("posterior-label weight must be finite and nonnegative")
     verify_seal(a.release)
     device = a.device or ("cuda" if torch.cuda.is_available() else "cpu")
     if device.startswith("cuda") and not torch.cuda.is_available():
@@ -334,6 +405,20 @@ def train(a):
                     release_hash=sha(Path(a.release)/"release.json"),format=FORMAT)
     if init:                                                  # only then, so fresh runs keep their old settings
         settings["init"] = init
+    initialization = None
+    if a.init_masked:
+        if init:
+            raise ValueError("use --init or --init-masked, not both")
+        initialization = torch.load(a.init_masked,map_location="cpu",weights_only=True)
+        if (initialization.get("format") != FORMAT or "weights" not in initialization
+                or initialization.get("cfg") != cfg
+                or initialization.get("settings",{}).get("release_hash") != settings["release_hash"]):
+            raise ValueError("initialization requires a masked best.pt for the same architecture and release")
+        settings["initial_checkpoint_hash"] = sha(a.init_masked)
+    if a.safe_label_weight:
+        settings["safe_label_weight"] = a.safe_label_weight
+    if a.posterior_label_weight:
+        settings["posterior_label_weight"] = a.posterior_label_weight
     out = Path(a.out); out.mkdir(parents=True,exist_ok=True)
     latest = out/"latest.pt"
     previous = torch.load(latest,map_location="cpu",weights_only=True) if a.resume and latest.exists() else None
@@ -344,6 +429,8 @@ def train(a):
     model = build(cfg)
     if init and not previous:
         model.load_state_dict(init_weights)
+    if initialization is not None and not previous:
+        model.load_state_dict(initialization["weights"])
     model = model.to(device)
     ema = copy.deepcopy(model).requires_grad_(False)
     opt = torch.optim.AdamW(model.parameters(),lr=a.lr,betas=(.9,.95),weight_decay=.01)
@@ -372,6 +459,13 @@ def train(a):
                                                      Path(__file__).with_name("masked_minesweeper.py"),
                                                      Path(__file__).parent/"random_boards/protocol.py",
                                                      Path(__file__).parent/"random_boards/generator.py")})
+    if a.safe_label_weight or a.posterior_label_weight:
+        source = Path(__file__).parent/"random_boards/hrm_search.py"
+        provenance["sources"][source.name] = sha(source)
+    if a.posterior_label_weight:
+        for name in ("one_step.py","paired_search_rollouts.py"):
+            source = Path(__file__).parent/"random_boards"/name
+            provenance["sources"][name] = sha(source)
     if previous:
         old = json.loads((out/"run.json").read_text())
         if old["sources"] != provenance["sources"]:
@@ -411,10 +505,20 @@ def train(a):
     print(json.dumps(provenance,default=str),flush=True)
     t0 = time.monotonic()
     loss_value = None
+    safe_labels_seen = 0
+    posterior_states_seen = posterior_labels_seen = 0
     while step<a.updates and not stopped[0]:
         pool.advance(a.threshold)
         b = pool.board
         x,mask = enc(cfg["cin"],b["rev"],b["counts"],b["totals"],None,b["mask"]),b["mask"][:,None]
+        safe_labels = proven_safe_targets(pool) if a.safe_label_weight else None
+        if safe_labels is not None:
+            safe_labels_seen += int(safe_labels.sum())
+        posterior = posterior_targets(pool) if a.posterior_label_weight else None
+        if posterior is not None:
+            indices,targets,labelled_states = posterior
+            posterior_states_seen += labelled_states
+            posterior_labels_seen += len(targets)
         st = pool.state
         for _ in range(min(a.segments,a.updates-step)):
             lr = a.lr*min(1.,(step+1)/max(1,min(200,a.updates//10)))*(.1+.45*(1+math.cos(math.pi*step/a.updates)))
@@ -422,7 +526,12 @@ def train(a):
                 group["lr"] = lr
             with autocast(device.startswith("cuda")):
                 st,logits = model.segment([z.detach() for z in st],x,mask)
-            loss = masked_loss(logits,pool.board)
+            loss = masked_loss(logits,pool.board,safe_labels,a.safe_label_weight)
+            if posterior is not None and len(targets):
+                posterior_loss = torch.nn.functional.binary_cross_entropy_with_logits(
+                    logits.float().flatten()[indices],targets,
+                )
+                loss = loss + a.posterior_label_weight*posterior_loss
             if not torch.isfinite(loss):
                 raise RuntimeError("nonfinite loss")
             opt.zero_grad(set_to_none=True)
@@ -450,6 +559,11 @@ def train(a):
         validate(); save()
     summary = dict(step=step,target_updates=a.updates,complete=step==a.updates,
                    best_validation_win_rate=best_score,elapsed_seconds=time.monotonic()-t0,loss=loss_value)
+    if a.safe_label_weight:
+        summary["safe_labels_since_start"] = safe_labels_seen
+    if a.posterior_label_weight:
+        summary.update(posterior_states_since_start=posterior_states_seen,
+                       posterior_labels_since_start=posterior_labels_seen)
     (out/"summary.json").write_text(json.dumps(summary,indent=2)+"\n")
     print(json.dumps(summary),flush=True)
 
@@ -528,7 +642,9 @@ def evaluate(a):
                       search_simulations=a.search_simulations,deduction_only=a.deduction_only,
                       audit_clicks=a.audit_clicks,single_click=a.single_click,
                       audit_calibration=a.audit_calibration,deduction_first=a.deduction_first,
-                      trace_search=a.trace_search,one_step=a.one_step)
+                      trace_search=a.trace_search,one_step=a.one_step,exact_risk=a.exact_risk,
+                      audit_constraints=a.audit_constraints,batch_proven_safe=a.batch_proven_safe,
+                      audit_fatal_guesses=a.audit_fatal_guesses)
     (out/"games.jsonl").write_text("".join(json.dumps(r)+"\n" for r in rows))
     groups=collections.defaultdict(list)
     for row in rows:
@@ -544,11 +660,11 @@ def evaluate(a):
                 nonconforming_reason=info["nonconforming_reason"],
                 settings=dict(segments=segments,threshold=threshold,batch_size=a.batch_size,device=device),
                 overall=overall,suites=suites,timing="Batched amortized wall time per game; not single-game latency")
-    if a.search_simulations or a.deduction_only or a.one_step:
+    if a.search_simulations or a.deduction_only or a.one_step or a.exact_risk:
         search = collections.Counter()
         for row in rows:
             search.update(row["search"])
-        policy = ("one_step" if a.one_step else "deduction" if a.deduction_only
+        policy = ("exact_risk" if a.exact_risk else "one_step" if a.one_step else "deduction" if a.deduction_only
                   else "deduction_then_mcts" if a.deduction_first else "mcts")
         result["search"] = dict(search, budget=a.search_simulations,policy=policy)
     if a.audit_clicks:
@@ -557,6 +673,11 @@ def evaluate(a):
             decisions.update(row["decisions"])
         fatal = collections.Counter(row["fatal_decision"] for row in rows if row["fatal_decision"])
         result["click_audit"] = dict(decisions=decisions,fatal_decisions=fatal)
+    if a.batch_proven_safe:
+        proof = collections.Counter()
+        for row in rows:
+            proof.update(row["proof_closure"])
+        result["proof_closure"] = dict(proof)
     if a.single_click:
         result["settings"]["single_click"] = True
     if a.development_offset:
@@ -608,6 +729,11 @@ def main():
     t.add_argument("--validation-games",type=int,default=144,help="0 uses all 2,400 validation games")
     t.add_argument("--log-every",type=int,default=20); t.add_argument("--threads",type=int,default=4)
     t.add_argument("--device"); t.add_argument("--resume",action="store_true")
+    t.add_argument("--init-masked",type=Path,help="Warm-start from a masked best.pt on the same release")
+    t.add_argument("--safe-label-weight",type=float,default=0.,
+                   help="Weight for an auxiliary loss on provably safe cells")
+    t.add_argument("--posterior-label-weight",type=float,default=0.,
+                   help="Weight for exact mine-probability targets on ambiguous cells")
     t.add_argument("--stop-after",type=int,default=0,help="controlled interruption for testing; not the LR budget")
     for name in ("register","eval"):
         p=sub.add_parser(name)
@@ -633,14 +759,22 @@ def main():
                                 help="Replay HRM on development boards with one click per decision")
             policy.add_argument("--one-step",action="store_true",
                                 help="Use one-click information value after safe deductions")
+            policy.add_argument("--exact-risk",action="store_true",
+                                help="Choose the lowest exact mine probability after safe deductions")
+            policy.add_argument("--batch-proven-safe",action="store_true",
+                                help="Exhaust provably safe clicks before each HRM decision")
             p.add_argument("--deduction-first",action="store_true",
                            help="Take a provably safe click before resorting to MCTS")
             p.add_argument("--trace-search",action="store_true",
                            help="Record the first MCTS override on each development board")
             p.add_argument("--audit-clicks",action="store_true",
                            help="Count decision types and classify the terminal mine click")
+            p.add_argument("--audit-fatal-guesses",action="store_true",
+                           help="Include fatal guess observations in the development click audit")
             p.add_argument("--audit-calibration",action="store_true",
                            help="Record predicted and observed mine rates for clicks on development boards")
+            p.add_argument("--audit-constraints",action="store_true",
+                           help="Sample visible states from HRM guess and confident decisions")
             p.add_argument("--games",type=int,default=0); p.add_argument("--registration")
             p.add_argument("--device"); p.add_argument("--threads",type=int,default=4)
     a=ap.parse_args()
@@ -653,14 +787,16 @@ def main():
                                   (a.development_offset and (a.split!="development" or not a.games))):
             ap.error("a development offset requires the development split and a positive game count")
         if a.command=="eval" and (a.search_simulations<0 or
-                                  ((a.search_simulations or a.deduction_only or a.single_click or a.one_step or
-                                    a.audit_calibration)
+                                  ((a.search_simulations or a.deduction_only or a.single_click or a.one_step or a.exact_risk or
+                                    a.audit_calibration or a.audit_constraints or a.batch_proven_safe)
                                    and a.split!="development")):
             ap.error("experimental guess policies require the development split and a nonnegative budget")
         if a.command=="eval" and a.deduction_first and not a.search_simulations:
             ap.error("--deduction-first requires a positive search budget")
         if a.command=="eval" and a.trace_search and not a.search_simulations:
             ap.error("--trace-search requires a positive search budget")
+        if a.command=="eval" and a.audit_fatal_guesses and (not a.audit_clicks or a.split!="development"):
+            ap.error("--audit-fatal-guesses requires --audit-clicks and the development split")
     {"train":train,"register":register,"eval":evaluate}[a.command](a)
 
 
