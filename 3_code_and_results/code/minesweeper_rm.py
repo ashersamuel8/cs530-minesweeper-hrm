@@ -655,6 +655,10 @@ class Pool:
             s.reset(won | lost, model)
 
 
+MIN_SCALE = 2.0 ** -14   # floor of the fp16 loss scale: far above 0, but below what any model needs (prop runs near 8)
+MAX_SKIPS = 40           # this many skipped updates in a row = training is stuck (a fresh run skips a handful at most)
+
+
 def make_scaler(amp):
     try:
         return torch.amp.GradScaler('cuda', enabled=amp)
@@ -740,7 +744,7 @@ def train(a):
             vopt.load_state_dict(stt['vopt'])
         replay = ValueReplay(a.value_buffer, 2 * cfg['d'] + 2, dev)
     t_train, it, upd, loss_ema, curve, final, ttc = 0.0, 0, 0, None, list(ck0.get('curve', [])) if ck0 else [], {}, []
-    best_score, rollbacks, bad_batches = -1.0, 0, 0
+    best_score, rollbacks, bad_batches, skips, skips_in_row = -1.0, 0, 0, 0, 0
     if stt is not None:
         ema.load_state_dict(stt['ema'])
         opt.load_state_dict(stt['opt'])
@@ -763,8 +767,8 @@ def train(a):
     probs = torch.tensor([s[-1] for s in TRAIN_SPECS])
     sd = lambda net, dt: {k: v.detach().to(dt).cpu().contiguous() for k, v in net.state_dict().items()}
 
-    # NaN guard. A run can blow up to NaN weights and then train on them for hours (TRM, December 21: every learned
-    # weight NaN after 88k updates, every later checkpoint overwritten). Every --guard_every iterations, and after any
+    # NaN guard. On December 21 TRM's weights all became NaN after 88k updates and it trained on them for hours,
+    # overwriting its last good checkpoint. Every --guard_every iterations, and after any
     # non-finite loss, check the weights: if they are finite, remember them; if not, restore the last good copy,
     # restart the games in progress (their carried latent states may be NaN too) and log it.
     guarded = [model, ema] + ([vhead] if vhead is not None else [])
@@ -786,10 +790,12 @@ def train(a):
             o.load_state_dict(copy.deepcopy(s_))
         scaler.load_state_dict(snap['scaler'])
 
-    def guard(bad_pool=None):
-        """Check the weights. bad_pool: index of the pool whose batch just gave a non-finite loss."""
-        nonlocal good, rollbacks, bad_batches, pools
-        if weights_finite():
+    def guard(bad_pool=None, stuck=False):
+        """Check the weights. bad_pool: index of the pool whose batch just gave a non-finite loss. stuck: the last
+        MAX_SKIPS updates were all skipped, so roll back even if the weights are finite (they overflow fp16)."""
+        nonlocal good, rollbacks, bad_batches, pools, skips_in_row
+        finite = weights_finite()
+        if finite and not stuck:
             if bad_pool is None:
                 good = snapshot()
             else:                                             # the scaler skipped that step; this pool's games may
@@ -800,14 +806,15 @@ def train(a):
                     f"{q.W}x{q.H} games ({bad_batches} so far)")
             return
         rollbacks += 1
+        skips_in_row = 0
         restore(good)
         pools = [make_pool(i) for i in range(len(pools))]
         if replay is not None:                                # it may hold NaN features from the broken weights
             replay.n = replay.i = 0
-        log(f"  [guard] NON-FINITE WEIGHTS at update {upd}: rolled back to update {good['upd']} "
+        log(f"  [guard] {'UPDATES KEEP OVERFLOWING' if finite else 'NON-FINITE WEIGHTS'} at update {upd}: rolled back to update {good['upd']} "
             f"and restarted all games (rollback {rollbacks} of at most {a.max_rollbacks})")
         if rollbacks > a.max_rollbacks:
-            raise SystemExit(f'{name}: weights went non-finite {rollbacks} times; stopping. The last saved '
+            raise SystemExit(f'{name}: training broke down {rollbacks} times; stopping. The last saved '
                              f'checkpoints ({name}.pt, {name}_best.pt) predate the failures.')
 
     if not weights_finite():
@@ -893,9 +900,15 @@ def train(a):
             opt.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
             scaler.unscale_(opt)
-            torch.nn.utils.clip_grad_norm_(mp, 1.0)
-            scaler.step(opt)
+            gnorm = torch.nn.utils.clip_grad_norm_(mp, 1.0)
+            if math.isfinite(gnorm.item()):                   # the scaler's own check runs before it divides by the
+                scaler.step(opt)                              # scale, so at scale 0 it lets 0 * inf = NaN through
+                skips_in_row = 0
+            else:
+                skips, skips_in_row = skips + 1, skips_in_row + 1
             scaler.update()
+            if scaler.is_enabled() and scaler.get_scale() < MIN_SCALE: # each skipped step halves the scale: keep it off 0
+                scaler.update(MIN_SCALE)
             with torch.no_grad():                             # EMA of weights
                 d = min(a.ema, (1 + upd) / (10 + upd))
                 torch._foreach_mul_(ep, d)
@@ -915,7 +928,9 @@ def train(a):
         it += 1
         l = bce.item()                                        # logged loss stays the BCE, comparable across runs
         bad = not math.isfinite(l)
-        if bad or (a.guard_every > 0 and it % a.guard_every == 0):
+        if skips_in_row >= MAX_SKIPS:                         # nothing is being learned any more
+            guard(stuck=True)
+        elif bad or (a.guard_every > 0 and it % a.guard_every == 0 and skips_in_row == 0):
             guard(pi if bad else None)
         if math.isfinite(l):                                  # one NaN batch must not poison the running average
             loss_ema = l if loss_ema is None else 0.98 * loss_ema + 0.02 * l
@@ -934,7 +949,7 @@ def train(a):
                     f"{q.W}x{q.H}:{q.wins / max(q.wins + q.losses, 1):.2f}({q.wins + q.losses})" for q in pools)
             for q in pools:
                 q.wins = q.losses = 0
-            log(f"t {t_train / 60:6.2f}m  it {it:6d}  upd {upd:6d}  lr {lr:.2e}  loss {loss_ema:.4f}  "
+            log(f"t {t_train / 60:6.2f}m  it {it:6d}  upd {upd:6d}  lr {lr:.2e}  loss {math.nan if loss_ema is None else loss_ema:.4f}  "
                 + (f"energy {energy_ema:.4f}  " if energy_ema is not None else '')
                 + (f"dream {dream_ema:.4f}  " if dream_ema is not None else '')
                 + ('' if replay is None else f"value {value_ema:.4f} (buffer {replay.n})  " if value_ema is not None
@@ -961,8 +976,8 @@ def train(a):
             torch.backends.cudnn.benchmark = amp
     torch.backends.cudnn.benchmark = False
     guard()                                                   # the final pick and evaluation get finite weights
-    if rollbacks or bad_batches:
-        log(f"  [guard] this run: {rollbacks} rollbacks, {bad_batches} non-finite batches skipped")
+    log(f"  [guard] this run: {rollbacks} rollbacks, {bad_batches} non-finite batches, {skips} of {upd} updates skipped "
+        f"(a few are normal: the fp16 loss scale probes upwards)")
 
     log(f"training done: {it} iterations, {upd} updates in {t_train / 60:.1f} min")
     score = {}                                                # keep whichever weights play better: EMA or live

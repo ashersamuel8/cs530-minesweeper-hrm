@@ -115,10 +115,14 @@ as step 1.
 cd ~/minesweeper_masked
 CK=$HOME/checkpoints/hrm_medium_onpolicy_5.7M_4090_7.3h.pt
 N=20000
-INIT=$CK UPDATES=$N LR=2e-4 EXTRA_ARGS="--ema 0.9995" RUN_DIR=$PWD/runs/q5_C sbatch --export=ALL code/slurm/train.sbatch
+INIT=$CK UPDATES=$N BATCH_SIZE=96 LR=2e-4 EXTRA_ARGS="--ema 0.9995" RUN_DIR=$PWD/runs/q5_C sbatch --export=ALL code/slurm/train.sbatch
 NAME=q5_B ARGS="--arch hrm --init $CK --updates $N --ema 0.9995" LR=2e-4 OUT=$PWD/runs/q5 \
     sbatch --job-name=ms-q5-B --export=ALL code/slurm/standard_train.sbatch
 ```
+
+`BATCH_SIZE=96` matters: B averages about 96 boards per update, while C's default is only 8. Without it C would see
+12 times fewer boards than B, and the comparison would be meaningless. If C stops with an out-of-memory error, don't
+lower its batch size on its own; ask Samuel.
 
 **Speed check after 15 minutes:** `grep step= minesweeper-train-*.log | tail -2` shows C's step count and elapsed
 seconds. If 20,000 steps would take more than about 4 hours, `scancel` both jobs and resubmit both with a smaller `N`
