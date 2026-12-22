@@ -1,0 +1,66 @@
+{
+  "games": 480,
+  "mask_overlap_with_calibration": 153,
+  "thresholds": {
+    "0.002": {
+      "wins": 149,
+      "gains": 0,
+      "losses": 0,
+      "delta_ci95": [
+        0.0,
+        0.0
+      ],
+      "seconds_per_game": 0.16669076750404202,
+      "decisions": {
+        "guess": 2943,
+        "confident_single": 788,
+        "confident_batch": 2867
+      },
+      "fatal_decisions": {
+        "guess": 251,
+        "confident_batch": 76,
+        "confident_single": 4
+      }
+    },
+    "0.001": {
+      "wins": 148,
+      "gains": 5,
+      "losses": 6,
+      "delta_ci95": [
+        -0.014957264957264958,
+        0.010638297872340425
+      ],
+      "seconds_per_game": 0.20545768769516143,
+      "decisions": {
+        "guess": 4051,
+        "confident_single": 1086,
+        "confident_batch": 2996
+      },
+      "fatal_decisions": {
+        "guess": 269,
+        "confident_batch": 57,
+        "confident_single": 6
+      }
+    },
+    "0.0005": {
+      "wins": 151,
+      "gains": 9,
+      "losses": 7,
+      "delta_ci95": [
+        -0.012121212121212121,
+        0.02066115702479339
+      ],
+      "seconds_per_game": 0.28575841810379643,
+      "decisions": {
+        "guess": 6058,
+        "confident_single": 1587,
+        "confident_batch": 3264
+      },
+      "fatal_decisions": {
+        "guess": 277,
+        "confident_batch": 48,
+        "confident_single": 4
+      }
+    }
+  }
+}

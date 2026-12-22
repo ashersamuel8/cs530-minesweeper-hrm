@@ -1,0 +1,42 @@
+{
+  "games": 96,
+  "hrm": 26,
+  "archived_hrm": 26,
+  "csp": 34,
+  "baseline_disagreements": 0,
+  "budgets": {
+    "0": {
+      "wins": 26,
+      "gains": 0,
+      "losses": 0,
+      "seconds_per_game": 0.1192253668171664,
+      "search": {}
+    },
+    "12": {
+      "wins": 28,
+      "gains": 3,
+      "losses": 1,
+      "seconds_per_game": 0.1690317894438825,
+      "search": {
+        "guesses": 529,
+        "simulations": 6192,
+        "changed": 320,
+        "seconds": 5.68157393950969,
+        "budget": 12
+      }
+    },
+    "40": {
+      "wins": 27,
+      "gains": 4,
+      "losses": 3,
+      "seconds_per_game": 0.24742239220843962,
+      "search": {
+        "guesses": 469,
+        "simulations": 18236,
+        "changed": 299,
+        "seconds": 14.374257099814713,
+        "budget": 40
+      }
+    }
+  }
+}

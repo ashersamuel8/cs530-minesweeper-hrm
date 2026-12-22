@@ -1,0 +1,369 @@
+{
+  "batch": {
+    "games": 96,
+    "outcome_disagreements": 0,
+    "mine_clicks": {
+      "could_be_safe": 16,
+      "forced_mine": 1
+    },
+    "confident_losses": {
+      "no_mine_click_provable": 13,
+      "all_mine_clicks_provable": 1
+    },
+    "details": [
+      {
+        "id": "large_easy_carving_019_006",
+        "fatal_decision": "confident_batch",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 1344,
+            "probability": 0.00020662980386987329,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "large_extreme_growth_004_010",
+        "fatal_decision": "confident_batch",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 117,
+            "probability": 0.0002396868512732908,
+            "classification": "could_be_safe"
+          },
+          {
+            "cell": 120,
+            "probability": 0.0011380005162209272,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "large_hard_growth_004_010",
+        "fatal_decision": "confident_batch",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 397,
+            "probability": 0.0010901900241151452,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "medium_easy_carving_012_020",
+        "fatal_decision": "confident_batch",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 513,
+            "probability": 0.0011073390487581491,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "medium_medium_growth_011_009",
+        "fatal_decision": "confident_batch",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 292,
+            "probability": 0.0014103584690019488,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "small_hard_carving_014_019",
+        "fatal_decision": "confident_batch",
+        "game_class": "all_mine_clicks_provable",
+        "clicks": [
+          {
+            "cell": 128,
+            "probability": 0.0005357805639505386,
+            "classification": "forced_mine"
+          }
+        ]
+      },
+      {
+        "id": "small_hard_growth_016_016",
+        "fatal_decision": "confident_batch",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 274,
+            "probability": 0.0005792917218059301,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "small_medium_structured_012_018",
+        "fatal_decision": "confident_batch",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 267,
+            "probability": 0.0017752605490386486,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "large_hard_carving_017_004",
+        "fatal_decision": "confident_batch",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 493,
+            "probability": 0.0011424495605751872,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "large_medium_carving_004_016",
+        "fatal_decision": "confident_batch",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 1713,
+            "probability": 0.0003150386910419911,
+            "classification": "could_be_safe"
+          },
+          {
+            "cell": 1851,
+            "probability": 1.1478768101369496e-05,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "large_medium_rectangle_019_010",
+        "fatal_decision": "confident_batch",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 1935,
+            "probability": 0.0013723686570301652,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "medium_hard_structured_006_000",
+        "fatal_decision": "confident_batch",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 295,
+            "probability": 0.0008426423300988972,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "small_hard_growth_018_004",
+        "fatal_decision": "confident_batch",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 68,
+            "probability": 0.0010322310263291001,
+            "classification": "could_be_safe"
+          },
+          {
+            "cell": 71,
+            "probability": 0.0008864988922141492,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "small_medium_rectangle_005_018",
+        "fatal_decision": "confident_batch",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 131,
+            "probability": 0.0011380005162209272,
+            "classification": "could_be_safe"
+          }
+        ]
+      }
+    ]
+  },
+  "single": {
+    "games": 96,
+    "outcome_disagreements": 0,
+    "mine_clicks": {
+      "could_be_safe": 12,
+      "forced_mine": 1
+    },
+    "confident_losses": {
+      "no_mine_click_provable": 12,
+      "all_mine_clicks_provable": 1
+    },
+    "details": [
+      {
+        "id": "large_easy_carving_019_006",
+        "fatal_decision": "confident_single",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 45,
+            "probability": 4.2647468944778666e-05,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "large_extreme_growth_004_010",
+        "fatal_decision": "confident_single",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 117,
+            "probability": 0.0002287133247591555,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "large_hard_growth_004_010",
+        "fatal_decision": "confident_single",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 644,
+            "probability": 0.0008360903011634946,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "large_medium_carving_006_000",
+        "fatal_decision": "confident_single",
+        "game_class": "all_mine_clicks_provable",
+        "clicks": [
+          {
+            "cell": 797,
+            "probability": 0.0001344663032796234,
+            "classification": "forced_mine"
+          }
+        ]
+      },
+      {
+        "id": "large_medium_growth_018_013",
+        "fatal_decision": "confident_single",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 1045,
+            "probability": 0.0005053045460954309,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "medium_easy_carving_012_020",
+        "fatal_decision": "confident_single",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 513,
+            "probability": 0.0008295892039313912,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "small_hard_carving_014_019",
+        "fatal_decision": "confident_single",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 128,
+            "probability": 0.0016809417866170406,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "small_medium_structured_012_018",
+        "fatal_decision": "confident_single",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 267,
+            "probability": 0.0009110511746257544,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "large_hard_carving_017_004",
+        "fatal_decision": "confident_single",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 527,
+            "probability": 0.00042887922609224916,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "large_medium_carving_004_016",
+        "fatal_decision": "confident_single",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 1851,
+            "probability": 5.920916373725049e-05,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "medium_hard_structured_006_000",
+        "fatal_decision": "confident_single",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 295,
+            "probability": 0.0009811719646677375,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "small_hard_growth_018_004",
+        "fatal_decision": "confident_single",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 71,
+            "probability": 0.00039821304380893707,
+            "classification": "could_be_safe"
+          }
+        ]
+      },
+      {
+        "id": "small_medium_rectangle_005_018",
+        "fatal_decision": "confident_single",
+        "game_class": "no_mine_click_provable",
+        "clicks": [
+          {
+            "cell": 131,
+            "probability": 0.0005316132446750998,
+            "classification": "could_be_safe"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -24,6 +24,9 @@ def compile_worker():
                         "-C", str(ROOT / "third_party")], check=True)
     BUILD.mkdir(parents=True, exist_ok=True)
     sources = [ROOT / "code/classical_benchmark/masked_src/csp/BoardPosition.java",
+               ROOT / "code/classical_benchmark/masked_src/csp/GuessLookahead.java",
+               ROOT / "code/classical_benchmark/masked_src/csp/CSPStrategy.java",
+               ROOT / "code/classical_benchmark/masked_src/csp/SolutionSet.java",
                ROOT / "code/classical_benchmark/map/MaskedWorker.java"]
     subprocess.run(["javac", "-cp", str(JAR), "-d", str(BUILD), *map(str, sources)], check=True,
                    capture_output=True, text=True)
@@ -38,9 +41,12 @@ def wire(config, game):
 
 
 class Worker:
-    def __init__(self, inspect=False):
+    def __init__(self, inspect=False, lookahead=False, audit=False, frontier=False):
+        mode = ["inspect"] if inspect else ["audit"] if audit else (
+            ["frontier"] if frontier else ["lookahead"] if lookahead else []
+        )
         self.process = subprocess.Popen(["java", "-Xmx512m", "-cp", f"{BUILD}:{JAR}",
-                                        "map.MaskedWorker", *(["inspect"] if inspect else [])],
+                                        "map.MaskedWorker", *mode],
                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                        text=True, bufsize=1)
         self.selector = selectors.DefaultSelector()
