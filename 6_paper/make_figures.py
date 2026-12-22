@@ -1,6 +1,7 @@
 """Draws the paper's figures into figures/. Run from anywhere: python3 make_figures.py (needs numpy and matplotlib)."""
 import csv, json, os
 import matplotlib
+import numpy as np
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
@@ -11,6 +12,7 @@ ROOT = os.path.dirname(HERE)
 OUT = os.path.join(HERE, 'figures')
 INK, MUTED, GRID = '#191919', '#666666', '#e3e3e3'
 BLUE, ORANGE, AQUA = '#257de0', '#f47230', '#00b894'
+GRAY = '#7d7d7d'                                                # classical solvers and other non-HRM references
 RISK = LinearSegmentedColormap.from_list('risk', ['#cce3fd', '#6aabf1', '#257de0', '#0e3d7e'])
 plt.rcParams.update({'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans'],
                      'font.size': 8, 'pdf.fonttype': 42, 'text.color': INK, 'axes.labelcolor': MUTED,
@@ -95,7 +97,7 @@ def expert_outcomes():
     for s in ax.spines.values():
         s.set_visible(False)
     h = [Rectangle((0, 0), 1, 1, fc=c) for c in (BLUE, ORANGE, AQUA)]
-    ax.legend(h, ['Won', 'Lost on a forced guess', 'Lost on a cell judged safe'], ncols=3, frameon=False,
+    ax.legend(h, ['Won', 'Lost on a forced guess', 'Lost on a cell judged safe'], ncol=3, frameon=False,
               loc='lower center', bbox_to_anchor=(.4, 1), fontsize=7.5, handlelength=1, handleheight=1)
     save(fig, 'expert_outcomes.pdf')
 
@@ -154,5 +156,129 @@ def training_curves():
         save(fig, 'training_curves.pdf')
 
 
+def bare(ax, keep=()):
+    for s, sp in ax.spines.items():
+        sp.set_visible(s in keep)
+    ax.tick_params(length=0)
+    ax.set_axisbelow(True)
+
+
+def standalone_results():
+    # Published win rates, our rerun of the solver, and our final evaluation (results/08_4090_continue_19h/summary.csv)
+    groups = [('Classical solvers', GRAY, [('PSEQ', 81.8, 78.2, 40.1), ('PAFG', 87.9, 78.2, 39.7),
+                                           ('CSP, published', 91.3, 75.9, 32.9), ('CSP, our rerun', 91.5, 76.3, 34.4)]),
+              ('Earlier learning-based', ORANGE, [('Multi-armed bandit', 77.0, 57.9, 4.1), ('CNN', 88.4, 68.8, 21.5)]),
+              ('Ours', BLUE, [('HRM-Medium (5.7M)', 89.9, 76.8, 31.5), ('HRM-Large (22.6M)', 89.2, 75.0, 30.1)])]
+    fig, axes = plt.subplots(1, 3, figsize=(5.5, 2.0), sharey=True)
+    fig.subplots_adjust(0, 0, 1, 1, wspace=.1)
+    ys, names, y = [], [], 0
+    for _, col, rows in groups:
+        for name, *v in rows:
+            for ax, x in zip(axes, v):
+                ax.barh(y, x, height=.7, color=col)
+                ax.text(x + 2, y + .03, f'{x:.1f}', va='center', fontsize=7.5, color=INK)
+            ys.append(y); names.append(name); y += 1
+        y += .45
+    for ax, t in zip(axes, ('Beginner', 'Intermediate', 'Expert')):
+        bare(ax, ('left',))
+        ax.set(xlim=(0, 112), ylim=(y - .9, -.55), xticks=[])
+        ax.set_title(t, fontsize=8.5, color=INK, loc='left')
+    axes[0].set_yticks(ys, names, color=INK)
+    fig.legend([Rectangle((0, 0), 1, 1, fc=c) for _, c, _ in groups], [g for g, _, _ in groups], ncol=3, frameon=False,
+               loc='lower center', bbox_to_anchor=(.4, 1.09), fontsize=7.5, handlelength=1, handleheight=1)
+    save(fig, 'standalone_results.pdf')
+
+
+def wilson(k, n, z=1.96):
+    p, d = k / n, 1 + z * z / n
+    m, h = (p + z * z / (2 * n)) / d, z * (p * (1 - p) / n + z * z / (4 * n * n)) ** .5 / d
+    return 100 * (m - h), 100 * (m + h)
+
+
+def mcts_results():
+    # Wins from 4_generalization_branch/results/13_hrm_mcts_pilot
+    sets = [(96, [('HRM', 26, BLUE), ('HRM + MCTS, 12 simulations', 28, ORANGE), ('HRM + MCTS, 40 simulations', 27, ORANGE),
+                  ('HRM + clue deduction', 29, BLUE), ('CSP solver', 34, GRAY)]),
+            (240, [('HRM', 70, BLUE), ('HRM + clue deduction', 72, BLUE), ('HRM + clue deduction + MCTS', 70, ORANGE),
+                   ('CSP solver', 97, GRAY)])]
+    fig, axes = plt.subplots(2, 1, figsize=(3.7, 2.2), sharex=True, gridspec_kw=dict(height_ratios=[5, 4], hspace=.32))
+    for ax, (n, rows) in zip(axes, sets):
+        for y, (name, k, col) in enumerate(rows):
+            ax.plot(wilson(k, n), (y, y), color=col, lw=1.6, solid_capstyle='round')
+            ax.plot(100 * k / n, y, 'o', ms=6, color=col, mec='white', mew=1)
+            ax.text(1.02, y, f'{k}', transform=ax.get_yaxis_transform(), va='center', ha='right', fontsize=7.5, color=INK)
+        bare(ax)
+        ax.grid(axis='x', color=GRID, lw=.5)
+        ax.set_yticks(range(len(rows)), [r[0] for r in rows], color=INK)
+        ax.set(xlim=(10, 52), ylim=(len(rows) - .5, -.5), xticks=[10, 20, 30, 40, 50])
+        ax.set_title(f'{n} boards', fontsize=8.5, color=INK, loc='left', pad=3)
+        ax.text(1.02, 1.03, 'Wins', transform=ax.transAxes, ha='right', va='bottom', fontsize=7.5, color=MUTED)
+    axes[1].set_xlabel('Win rate (%)')
+    axes[0].legend([plt.Line2D([], [], color=c, marker='o', ms=5, lw=1.6) for c in (BLUE, ORANGE, GRAY)],
+                   ['No search', 'With search', 'Solver'], ncol=3, frameon=False, fontsize=7.5, loc='lower center',
+                   bbox_to_anchor=(.3, 1.14), handlelength=1.6)
+    save(fig, 'mcts_results.pdf')
+
+
+def guessing_results():
+    won = json.load(open(os.path.join(ROOT, '3_code_and_results/learned_guessing/results/results.json')))['per_board']
+    won = {k: np.array([int(c) for c in v['won'][:4000]]) for k, v in won.items()}
+    rows = [('greedy', 'Exact inference, lowest-risk guess', 0), ('outcome', 'Outcome network', 1),
+            ('value', 'Value network, one-step lookahead', 1), ('scalar_value', 'Same lookahead without the HRM', 0),
+            ('two_step', 'Two-click survival rule, no learning', 0)]
+    fig, ax = plt.subplots(figsize=(3.3, 1.8))
+    base = won['hrm_alone']
+    for y, (k, _, hrm) in enumerate(rows):
+        d = 100. * (won[k] - base)
+        m, h, col = d.mean(), 1.96 * d.std(ddof=1) / len(d) ** .5, BLUE if hrm else GRAY
+        print(f'{k:13s} {won[k].sum()} wins {100 * won[k].mean():.1f}% {m:+.1f} ({m - h:+.1f} to {m + h:+.1f})')
+        ax.plot((m - h, m + h), (y, y), color=col, lw=1.6, solid_capstyle='round')
+        ax.plot(m, y, 'o', ms=6.5, color=col, mec='white', mew=1)
+        ax.text(1.14, y, f'{100 * won[k].mean():.1f}', transform=ax.get_yaxis_transform(), va='center', ha='right', fontsize=7.5, color=INK)
+        ax.text(m, y - .22, f'{m:+.1f}'.replace('-', '−'), ha='center', va='bottom', fontsize=7, color=INK)
+    ax.axvline(0, color=MUTED, lw=.9, ls=(0, (5, 3)), zorder=1)
+    ax.text(0, 1.02, f'HRM alone\n{100 * base.mean():.1f}%', transform=ax.get_xaxis_transform(), ha='center', va='bottom', fontsize=7.5, color=MUTED)
+    ax.text(1.14, 1.02, 'Win rate\n(%)', transform=ax.transAxes, ha='right', va='bottom', fontsize=7.5, color=MUTED)
+    bare(ax)
+    ax.grid(axis='x', color=GRID, lw=.5)
+    ax.set_yticks(range(len(rows)), [r[1] for r in rows], color=INK)
+    ax.set(xlim=(-2, 8), ylim=(len(rows) - .5, -.7), xticks=[-2, 0, 2, 4, 6, 8])
+    ax.set_xlabel('Change in expert win rate (percentage points)')
+    ax.legend([plt.Line2D([], [], color=c, marker='o', ms=5, lw=1.6) for c in (BLUE, GRAY)], ['Reads the HRM', 'Does not use the HRM'],
+              ncol=2, frameon=False, fontsize=7.5, loc='lower center', bbox_to_anchor=(.0, 1.22), handlelength=1.6)
+    save(fig, 'guessing_results.pdf')
+
+
+def generalization_results():
+    hrm = json.load(open(os.path.join(HERE, 'generalization_test_hrm.json')))
+    csp = json.load(open(os.path.join(ROOT, '4_generalization_branch/results/08_generalization_v1/csp_test_full/summary.json')))
+    fam = dict(size='familiar', density='familiar', shape='familiar')
+    rows = [('Familiar size, density, and shape', {}), ('Sizes between familiar ones', dict(size='interior')),
+            ('Larger sizes (a side of 41–50 cells)', dict(size='extrapolation')), ('Mine density of 19–21%', dict(density='interior')),
+            ('Mine density of 27–30%', dict(density='extrapolation')), ('New shapes (randomly carved boards)', dict(shape='carving')),
+            ('All 18 test groups', None)]
+    fig, ax = plt.subplots(figsize=(3.6, 2.9))
+    ys = [0, 1.35, 2.35, 3.35, 4.35, 5.35, 6.7]
+    for y, (name, change) in zip(ys, rows):
+        key = change if change is None else '__'.join(f'{a}-{b}' for a, b in {**fam, **change}.items())
+        for suites, overall, col, dy in ((csp['groups']['suite'], csp['overall'], GRAY, -.17), (hrm['suites'], hrm['overall'], BLUE, .17)):
+            r = suites[key] if key else overall
+            rate, (lo, hi) = r['win_rate'], r['mask_bootstrap_ci95']
+            print(f'{name:38s} {100 * rate:.1f} ({100 * lo:.1f} to {100 * hi:.1f})')
+            ax.plot((100 * lo, 100 * hi), (y + dy, y + dy), color=col, lw=1.6, solid_capstyle='round')
+            ax.plot(100 * rate, y + dy, 'o', ms=6, color=col, mec='white', mew=1)
+            ax.text(100 * hi + 1.5, y + dy + .02, f'{100 * rate:.1f}', va='center', fontsize=7, color=INK)
+    for y in (.68, 6.02):
+        ax.axhline(y, color='#bbbbbb', lw=.6)
+    bare(ax)
+    ax.grid(axis='x', color=GRID, lw=.5)
+    ax.set_yticks(ys, [r[0] for r in rows], color=INK)
+    ax.set(xlim=(-1.5, 62), ylim=(7.2, -.5), xticks=[0, 10, 20, 30, 40, 50, 60], xlabel='Win rate (%)')
+    ax.legend([plt.Line2D([], [], color=c, marker='o', ms=5, lw=1.6) for c in (GRAY, BLUE)], ['CSP solver', 'HRM-Medium'],
+              ncol=2, frameon=False, fontsize=7.5, loc='lower center', bbox_to_anchor=(.3, 1), handlelength=1.6)
+    save(fig, 'generalization_results.pdf')
+
+
 if __name__ == '__main__':
     example_game(); board_shapes(); expert_outcomes(); training_curves()
+    standalone_results(); mcts_results(); guessing_results(); generalization_results()

@@ -310,7 +310,7 @@ Our main metric is the win rate, the share of games in which every safe cell is 
 
 \subsubsection{Performance of Standalone HRM}
 
-Table \ref{tab:standalone_results} presents the performance of our
+Figure~\ref{fig:standalone_results} presents the performance of our
 standalone HRM configurations across the three standard Minesweeper
 difficulty levels, compared to previously reported results from
 classical and learning-based solvers. HRM-Medium achieves win rates
@@ -339,45 +339,21 @@ into improved performance under our training conditions. The comparison is not f
 model performance across each of the board difficulties over the training process. The expert win rate of HRM-Large
 drops after training resumes from a saved checkpoint and recovers fully only near the end, when the learning rate is lowered. HRM-Medium levels off at about 30\% on expert boards.
 
-\begin{table}[H]
+\begin{figure}[H]
     \centering
-    \begin{tabular}{lrrr}
-        \toprule
-        Method & Beginner & Intermediate & Expert \\
-        \midrule
-        \multicolumn{4}{l}{\textit{Classical solvers}} \\
-        PSEQ \citep{tu2017minesweeper}
-            & 81.8 & 78.2 & 40.1 \\
-        PAFG \citep{liu2022minesweeper}
-            & 87.9 & 78.2 & 39.7 \\
-        CSP \citep{becerra2015minesweeper}
-            & 91.3 & 75.9 & 32.9 \\
-        CSP \citep{studholme2001minesweeper}, our rerun
-            & 91.5 & 76.3 & 34.4 \\
-        \midrule
-        \multicolumn{4}{l}{\textit{Learning-based solvers}} \\
-        Multi-armed bandit \citep{lordeiro2021minesweeper}
-            & 77.0 & 57.9 & 4.1 \\
-        CNN \citep{sajjad2022minesweeper}
-            & 88.4 & 68.8 & 21.5 \\
-        \midrule
-        \multicolumn{4}{l}{\textit{Proposed models}} \\
-        HRM-Medium (5.7M)
-            & \textbf{89.9} & \textbf{76.8} & \textbf{31.5} \\
-        HRM-Large (22.6M)
-            & 89.2 & 75.0 & 30.1 \\
-        \bottomrule
-    \end{tabular}
+    \includegraphics[width=\textwidth]{figures/standalone_results.pdf}
     \caption{
-        Win rates (\%) of classical and learning-based
-        Minesweeper solvers across standard difficulty levels.
-        Bold values indicate the highest win rate among
-        learning-based approaches for each difficulty level.
-        Beginner board dimensions differ between some
-        previously published approaches.
+        Win rates (\%) of classical and learning-based Minesweeper solvers
+        on the three standard difficulty levels. Published results are from
+        \citet{tu2017minesweeper} (PSEQ), \citet{liu2022minesweeper} (PAFG),
+        \citet{becerra2015minesweeper} (CSP),
+        \citet{lordeiro2021minesweeper} (multi-armed bandit), and
+        \citet{sajjad2022minesweeper} (CNN). Our rerun uses the CSP solver of
+        \citet{studholme2001minesweeper}. Beginner board dimensions differ
+        between some previously published approaches.
     }
-    \label{tab:standalone_results}
-\end{table}
+    \label{fig:standalone_results}
+\end{figure}
 
 \begin{figure}[H]
     \centering
@@ -391,7 +367,7 @@ drops after training resumes from a saved checkpoint and recovers fully only nea
         optimization steps (bottom). Dashed horizontal
         lines indicate our rerun of the classical CSP solver. The
         beginner axis starts at 70\%, and the legends give the win
-        rates from Table~\ref{tab:standalone_results}. The last
+        rates from Figure~\ref{fig:standalone_results}. The last
         point of each curve is the final evaluation of the weights we
         report, which for HRM-Medium are those from 7.3 hours. During
         the first five hours the points use the current weights, and
@@ -403,7 +379,7 @@ drops after training resumes from a saved checkpoint and recovers fully only nea
 
 \subsubsection{Which Parts of the Architecture Matter?}
 
-Table~\ref{tab:architectures} compares the architectures after six hours of training each. These models trained for less time, and on a slower GPU, than HRM-Medium in Table~\ref{tab:standalone_results}, so the two tables should not be compared directly.
+Table~\ref{tab:architectures} compares the architectures after six hours of training each. These models trained for less time, and on a slower GPU, than HRM-Medium in Figure~\ref{fig:standalone_results}, so the two sets of results should not be compared directly.
 
 \begin{table}[H]
     \centering
@@ -444,65 +420,38 @@ Recursion helps on expert boards, but only in some designs. The propagation netw
 
 \subsubsection{Performance with Monte Carlo Tree Search}
 
-Tree search gives no clear gain, and it costs time (Table~\ref{tab:mcts}). On 96 development boards, HRM alone wins 26 games. Search with 12 simulations wins 28, turning three losses into wins and one win into a loss. Search with 40 simulations takes longer but wins only 27, with four losses turned into wins and three wins into losses. A simple rule that clicks a cell when the visible clues prove it safe wins 29.
+Tree search gives no clear gain, and it costs time (Figure~\ref{fig:mcts}). On 96 development boards, HRM alone wins 26 games. Search with 12 simulations wins 28, turning three losses into wins and one win into a loss. Search with 40 simulations wins only 27, with four losses turned into wins and three wins into losses. The mean time per game rises from 119 ms without search to 169 ms and 247 ms. A simple rule that clicks a cell when the visible clues prove it safe wins 29.
 
-In a second test on 240 boards, we add search on top of this rule. Search ran at 618 guesses and changed the HRM's click at 462 of them, yet only six games ended differently: two losses became wins and four wins became losses. The win rate changes by $-0.8$ percentage points (95\% interval $-2.9$ to $+1.2$). These samples are small and can only rule out large effects.
+In a second test on 240 boards, we add search on top of this rule. Search ran at 618 guesses and changed the HRM's click at 462 of them, yet only six games ended differently: two losses became wins and four wins became losses. The win rate changes by $-0.8$ percentage points (paired 95\% interval $-2.9$ to $+1.2$), and the time per game rises from 216 ms to 239 ms. These samples are small and can only rule out large effects.
 
-\begin{table}[H]
+\begin{figure}[H]
     \centering
-    \caption{Search at forced guesses. Each block uses one set of boards. Times are mean evaluation times per game, given only for runs timed together.}
-    \label{tab:mcts}
-    \begin{tabular}{lrrr}
-        \toprule
-        Method & Wins & Win rate (\%) & Time (ms) \\
-        \midrule
-        \multicolumn{4}{l}{\textit{96 boards}} \\
-        HRM & 26 & 27.1 & 119 \\
-        HRM + MCTS, 12 simulations & 28 & 29.2 & 169 \\
-        HRM + MCTS, 40 simulations & 27 & 28.1 & 247 \\
-        HRM + clue deduction & 29 & 30.2 & -- \\
-        CSP solver & 34 & 35.4 & -- \\
-        \midrule
-        \multicolumn{4}{l}{\textit{240 boards}} \\
-        HRM & 70 & 29.2 & -- \\
-        HRM + clue deduction & 72 & 30.0 & 216 \\
-        HRM + clue deduction + MCTS & 70 & 29.2 & 239 \\
-        CSP solver & 97 & 40.4 & -- \\
-        \bottomrule
-    \end{tabular}
-\end{table}
+    \includegraphics{figures/mcts_results.pdf}
+    \caption{
+        Search at forced guesses. Each panel uses one set of boards. Bars
+        show 95\% Wilson intervals for each win rate. They ignore that the
+        methods played the same boards, so the text gives the paired results.
+    }
+    \label{fig:mcts}
+\end{figure}
 
 We then looked at the six games that ended differently. In all six, the first click that search changed had exactly the same mine risk as the click it replaced, and search had tried the new click only three or four times. We also replayed both clicks on shared mine layouts, for these six positions and 12 others where search changed a click but not the result. The original click won more layouts in four positions, the new click in three, and the other eleven were tied. With so few simulations and a reward that looks only four clicks ahead, this test says little about what deeper planning could achieve.
 
 \subsubsection{Performance with Learned Guessing}
 \label{sec:value-results}
 
-Expert games almost always require guessing. Even with exact inference, only 236 of 16,000 random expert boards (1.5\%) can be finished without a guess, and a player that always takes the lowest risk guesses 5.7 times per game. We therefore ask what costs the standalone HRM more games: inferring mines, or choosing among uncertain cells. Table~\ref{tab:value} changes one part at a time on the same 4,000 expert boards. HRM-Medium scores higher here than in Table~\ref{tab:standalone_results} (31.5\%), on a different set of boards, so methods should only be compared within one table.
+Expert games almost always require guessing. Even with exact inference, only 236 of 16,000 random expert boards (1.5\%) can be finished without a guess, and a player that always takes the lowest risk guesses 5.7 times per game. We therefore ask what costs the standalone HRM more games: inferring mines, or choosing among uncertain cells. Figure~\ref{fig:value} changes one part at a time on the same 4,000 expert boards. HRM-Medium scores higher here than in Figure~\ref{fig:standalone_results} (31.5\%), on a different set of boards, so methods should only be compared within one figure.
 
-\begin{table}[H]
+\begin{figure}[H]
     \centering
-    \small
+    \includegraphics{figures/guessing_results.pdf}
     \caption{
-        Expert win rates (\%) on the same 4,000 boards. Changes are in
-        percentage points relative to HRM-Medium alone, with paired 95\%
-        intervals. Every row except the first uses an exact solver.
+        Change in expert win rate relative to HRM-Medium alone, on the same
+        4,000 boards. Bars show paired 95\% intervals. All five methods shown
+        use an exact solver.
     }
-    \label{tab:value}
-    \begin{tabular}{lcrrr}
-        \toprule
-        Method & Uses HRM & Wins & Win rate & Change (95\% interval) \\
-        \midrule
-        HRM-Medium alone & yes & 1,414 & 35.4 & \\
-        Exact inference, lowest-risk guess & no & 1,474 & 36.9 & $+1.5$ ($-0.3$ to $+3.3$) \\
-        \midrule
-        \multicolumn{5}{l}{\textit{Exact inference with another way to guess}} \\
-        Outcome network & yes & 1,437 & 35.9 & $+0.6$ ($-1.2$ to $+2.3$) \\
-        Value network, one-step lookahead & yes & 1,593 & 39.8 & $+4.5$ ($+2.7$ to $+6.2$) \\
-        Same lookahead without the HRM & no & 1,590 & 39.8 & $+4.4$ ($+2.6$ to $+6.2$) \\
-        Two-click survival rule, no learning & no & 1,644 & \textbf{41.1} & $+5.8$ ($+4.0$ to $+7.5$) \\
-        \bottomrule
-    \end{tabular}
-\end{table}
+    \label{fig:value}
+\end{figure}
 
 \paragraph{Inference.} Replacing the HRM's mine estimates with exact ones, while still guessing the lowest-risk cell, adds 1.5 points. This is not statistically significant, and the interval puts the possible gain at 3.3 points or less.
 
@@ -514,7 +463,7 @@ Expert games almost always require guessing. Even with exact inference, only 236
 
 No single change helps on every board. Among the changes to training or architecture, the coarser grid gives HRM significant gains on three of the five boards, but not on expert boards. Passing gradients through the whole last cycle raises HRM's expert win rate from 22.2\% to 27.1\%, but this gain does not survive the correction, and the $9 \times 9$ win rate falls significantly, by 3.2 points.
 
-Among the changes at play time, only lookahead with an exact solver clearly helps, with or without the HRM, and Table~\ref{tab:value} tests it on expert boards only. Tree search gives no clear gain. Extra computation does not help either: doubling the passes per move from two to four, without retraining, lowers the expert win rate from 24.0\% to 22.2\% when pooled over the seven recursive models trained for the full six hours. Those models were trained with two passes, so training with more could give a different result.
+Among the changes at play time, only lookahead with an exact solver clearly helps, with or without the HRM, and Figure~\ref{fig:value} tests it on expert boards only. Tree search gives no clear gain. Extra computation does not help either: doubling the passes per move from two to four, without retraining, lowers the expert win rate from 24.0\% to 22.2\% when pooled over the seven recursive models trained for the full six hours. Those models were trained with two passes, so training with more could give a different result.
 
 \subsubsection{Guessing}
 
@@ -552,7 +501,7 @@ Tree search targets exactly these moves but does not clearly improve them. Our s
 
 HRM-Medium does much worse than the classical solver on boards unlike those it was trained on. On 2,400 validation games, covering 120 board layouts with sides of 5 to 40 cells and mine densities of 5\% to 27\%, it wins 23.8\% (95\% interval 18.6 to 28.8, resampling whole layouts). The CSP solver wins 45.5\% of the same games (39.2 to 52.1). On the standard boards the two are nearly level, so the network's skill appears to be partly tied to the kinds of boards it was trained on.
 
-A held-out test set of 24,000 games shows which changes hurt most (Table~\ref{tab:generalization}). We fixed all settings in advance and ran it once. Here, ``familiar'' refers to the ranges used by the benchmark's own training and validation boards, which already include irregular shapes that HRM-Medium never saw (Figure~\ref{fig:shapes}). Overall, HRM-Medium wins 9.4\% of the test games and the CSP solver wins 22.4\%.
+A held-out test set of 24,000 games shows which changes hurt most (Figure~\ref{fig:generalization}). We fixed all settings in advance and ran it once. Here, ``familiar'' refers to the ranges used by the benchmark's own training and validation boards, which already include irregular shapes that HRM-Medium never saw (Figure~\ref{fig:shapes}). Overall, HRM-Medium wins 9.4\% of the test games and the CSP solver wins 22.4\%.
 
 \begin{figure}[H]
     \centering
@@ -565,37 +514,24 @@ A held-out test set of 24,000 games shows which changes hurt most (Table~\ref{ta
     \label{fig:shapes}
 \end{figure}
 
-\begin{table}[H]
+\begin{figure}[H]
     \centering
+    \includegraphics{figures/generalization_results.pdf}
     \caption{
-        Win rates (\%) on the held-out test set. The middle rows change
-        one property of the familiar boards at a time. The last row also
-        includes boards that change several properties at once. Brackets
-        show 95\% intervals from resampling whole board layouts.
+        Win rates on the held-out test set, with 95\% intervals from
+        resampling whole board layouts. The middle rows change one property of
+        the familiar boards at a time. Each of these rows covers 2,400 games.
+        The last row covers all 24,000 and also includes boards that change
+        several properties at once.
     }
-    \label{tab:generalization}
-    \begin{tabular}{lrrr}
-        \toprule
-        Test boards & Games & HRM-Medium & CSP solver \\
-        \midrule
-        Familiar size, density, and shape & 2,400 & 24.7 (19.4--30.0) & 45.8 (39.3--52.5) \\
-        \midrule
-        Sizes between familiar ones & 2,400 & 26.5 (21.4--32.0) & 47.4 (41.4--54.6) \\
-        Larger sizes (a side of 41--50 cells) & 2,400 & 16.3 (12.1--20.8) & 36.7 (30.2--43.0) \\
-        Mine density of 19--21\% & 2,400 & 14.7 (11.9--17.7) & 30.5 (27.7--33.2) \\
-        Mine density of 27--30\% & 2,400 & 0.6 (0.2--1.1) & 1.5 (0.8--2.4) \\
-        New shapes (randomly carved boards) & 2,400 & 2.4 (1.0--4.1) & 25.8 (19.7--32.2) \\
-        \midrule
-        All 18 test groups & 24,000 & 9.4 (8.5--10.4) & 22.4 (20.8--23.7) \\
-        \bottomrule
-    \end{tabular}
-\end{table}
+    \label{fig:generalization}
+\end{figure}
 
 New shapes open the widest gap between the two methods. On randomly carved boards HRM-Medium wins only 2.4\% of games, while the CSP solver still wins 25.8\%. Sizes between the familiar ones make no measurable difference, and larger boards or higher mine densities lower the win rates of both methods. At the highest densities neither method wins more than a few games in a hundred. HRM-Medium trained only on rectangles, so training on boards of varied shape is a natural next step.
 
 \subsection{Limitations}
 
-Each model was trained only once, so part of the difference between HRM-Medium and HRM-Large, or between two architectures, may come from the random seed. Win rates measured during training often moved by ten points or more between checks, so differences of a few points could change with another random seed. Equal training time also did not mean equal updates, and two models needed a lower learning rate than the rest. The tree search experiments used a different HRM and small samples. The published results in Table~\ref{tab:standalone_results} come from other implementations, whose rules can differ from ours. Finally, HRM-Medium trained on some boards with about 20.5\% mines, which falls inside a density range that the generalization benchmark holds out, so that density is not truly unseen.
+Each model was trained only once, so part of the difference between HRM-Medium and HRM-Large, or between two architectures, may come from the random seed. Win rates measured during training often moved by ten points or more between checks, so differences of a few points could change with another random seed. Equal training time also did not mean equal updates, and two models needed a lower learning rate than the rest. The tree search experiments used a different HRM and small samples. The published results in Figure~\ref{fig:standalone_results} come from other implementations, whose rules can differ from ours. Finally, HRM-Medium trained on some boards with about 20.5\% mines, which falls inside a density range that the generalization benchmark holds out, so that density is not truly unseen.
 
 \section{Conclusion}
 
