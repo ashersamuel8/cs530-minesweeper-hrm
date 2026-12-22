@@ -1,0 +1,9 @@
+{
+  "step": 400,
+  "target_updates": 400,
+  "complete": true,
+  "best_validation_win_rate": 0.3680555555555556,
+  "elapsed_seconds": 42.46522908518091,
+  "loss": 0.4151988923549652,
+  "safe_labels_since_start": 35748
+}

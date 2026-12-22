@@ -12,3 +12,8 @@ Best model: `3_code_and_results/checkpoints/hrm_medium_onpolicy_5.7M_4090_7.3h.p
 (beginner 79.9% / 89.9%, intermediate 76.8% / 45.1%, expert 31.5%; CSP baseline 81.2 / 91.5 / 76.3 / 45.1 / 34.4%).
 The Drive folder's `current-best-checkpoints/hrm_medium.pt` and `hrm_large.pt` are this model and
 `hrm_large_22.6M_4090_7.3h.pt` (byte-identical), so they aren't stored twice.
+
+For subsequent masked HRM development experiments, use the
+[proof-first HRM baseline](4_generalization_branch/results/13_hrm_mcts_pilot/README.md#baseline-for-subsequent-hrm-policy-experiments).
+It exhausts proven-safe clicks before calling HRM and won 881 of 2,400
+paired development games.

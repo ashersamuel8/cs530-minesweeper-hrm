@@ -1,0 +1,341 @@
+{
+  "split": "development",
+  "checkpoint_hash": "fdf1042fbf146240c30a0617e1d64759224516a9808fe74b794d2b689a7db3d9",
+  "release_hash": "e7a29b131e5ce7c411e07e628a0c839ba27113b423de29922da36a19fb90aca1",
+  "settings": {
+    "segments": 2,
+    "threshold": 0.002,
+    "batch_size": 8,
+    "device": "cuda",
+    "development_offset": 7584
+  },
+  "overall": {
+    "games": 480,
+    "outcomes": {
+      "win": 174,
+      "mine_loss": 306
+    },
+    "win_rate": 0.3625,
+    "win_ci95": [
+      0.32074283101280926,
+      0.4064406108408883
+    ],
+    "completion_rate": 1.0,
+    "wall_seconds": {
+      "mean": 0.08592509269171084,
+      "median": 0.05613153229933232,
+      "p95": 0.22408129688119516,
+      "p99": 0.2965883744764142,
+      "maximum": 0.2965883744764142
+    },
+    "mask_bootstrap_ci95": [
+      0.3162217659137577,
+      0.4118895966029724
+    ]
+  },
+  "suites": {
+    "large/easy": {
+      "games": 40,
+      "outcomes": {
+        "win": 31,
+        "mine_loss": 9
+      },
+      "win_rate": 0.775,
+      "win_ci95": [
+        0.6249660359590695,
+        0.8768404674532148
+      ],
+      "completion_rate": 1.0,
+      "wall_seconds": {
+        "mean": 0.10057335930760018,
+        "median": 0.0840744263259694,
+        "p95": 0.1642052901443094,
+        "p99": 0.1642052901443094,
+        "maximum": 0.1642052901443094
+      },
+      "mask_bootstrap_ci95": [
+        0.6666666666666666,
+        0.8888888888888888
+      ]
+    },
+    "large/extreme": {
+      "games": 40,
+      "outcomes": {
+        "mine_loss": 40
+      },
+      "win_rate": 0.0,
+      "win_ci95": [
+        0,
+        0.08762453925039232
+      ],
+      "completion_rate": 1.0,
+      "wall_seconds": {
+        "mean": 0.10057335930760018,
+        "median": 0.0840744263259694,
+        "p95": 0.1642052901443094,
+        "p99": 0.1642052901443094,
+        "maximum": 0.1642052901443094
+      },
+      "mask_bootstrap_ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    "large/hard": {
+      "games": 40,
+      "outcomes": {
+        "mine_loss": 38,
+        "win": 2
+      },
+      "win_rate": 0.05,
+      "win_ci95": [
+        0.013820377146101098,
+        0.165041708179252
+      ],
+      "completion_rate": 1.0,
+      "wall_seconds": {
+        "mean": 0.21396619398146868,
+        "median": 0.21109655988402665,
+        "p95": 0.2965883744764142,
+        "p99": 0.2965883744764142,
+        "maximum": 0.2965883744764142
+      },
+      "mask_bootstrap_ci95": [
+        0.0,
+        0.13157894736842105
+      ]
+    },
+    "large/medium": {
+      "games": 40,
+      "outcomes": {
+        "mine_loss": 14,
+        "win": 26
+      },
+      "win_rate": 0.65,
+      "win_ci95": [
+        0.4950559699353738,
+        0.7786566682895086
+      ],
+      "completion_rate": 1.0,
+      "wall_seconds": {
+        "mean": 0.21396619398146868,
+        "median": 0.21109655988402665,
+        "p95": 0.2965883744764142,
+        "p99": 0.2965883744764142,
+        "maximum": 0.2965883744764142
+      },
+      "mask_bootstrap_ci95": [
+        0.48717948717948717,
+        0.8043478260869565
+      ]
+    },
+    "medium/easy": {
+      "games": 40,
+      "outcomes": {
+        "win": 30,
+        "mine_loss": 10
+      },
+      "win_rate": 0.75,
+      "win_ci95": [
+        0.598057409330299,
+        0.8581303210445048
+      ],
+      "completion_rate": 1.0,
+      "wall_seconds": {
+        "mean": 0.053761909186141564,
+        "median": 0.050863755255704746,
+        "p95": 0.08111109625315294,
+        "p99": 0.08111109625315294,
+        "maximum": 0.08111109625315294
+      },
+      "mask_bootstrap_ci95": [
+        0.6052631578947368,
+        0.8918918918918919
+      ]
+    },
+    "medium/extreme": {
+      "games": 40,
+      "outcomes": {
+        "mine_loss": 40
+      },
+      "win_rate": 0.0,
+      "win_ci95": [
+        0,
+        0.08762453925039232
+      ],
+      "completion_rate": 1.0,
+      "wall_seconds": {
+        "mean": 0.053761909186141564,
+        "median": 0.050863755255704746,
+        "p95": 0.08111109625315294,
+        "p99": 0.08111109625315294,
+        "maximum": 0.08111109625315294
+      },
+      "mask_bootstrap_ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    "medium/hard": {
+      "games": 40,
+      "outcomes": {
+        "mine_loss": 33,
+        "win": 7
+      },
+      "win_rate": 0.175,
+      "win_ci95": [
+        0.08745302996883066,
+        0.3195029205439244
+      ],
+      "completion_rate": 1.0,
+      "wall_seconds": {
+        "mean": 0.07875639541889541,
+        "median": 0.0670463165442925,
+        "p95": 0.1269808065262623,
+        "p99": 0.1269808065262623,
+        "maximum": 0.1269808065262623
+      },
+      "mask_bootstrap_ci95": [
+        0.06818181818181818,
+        0.3157894736842105
+      ]
+    },
+    "medium/medium": {
+      "games": 40,
+      "outcomes": {
+        "mine_loss": 21,
+        "win": 19
+      },
+      "win_rate": 0.475,
+      "win_ci95": [
+        0.32935229550181694,
+        0.6250289314607027
+      ],
+      "completion_rate": 1.0,
+      "wall_seconds": {
+        "mean": 0.07875639541889541,
+        "median": 0.0670463165442925,
+        "p95": 0.1269808065262623,
+        "p99": 0.1269808065262623,
+        "maximum": 0.1269808065262623
+      },
+      "mask_bootstrap_ci95": [
+        0.32432432432432434,
+        0.6341463414634146
+      ]
+    },
+    "small/easy": {
+      "games": 40,
+      "outcomes": {
+        "mine_loss": 9,
+        "win": 31
+      },
+      "win_rate": 0.775,
+      "win_ci95": [
+        0.6249660359590695,
+        0.8768404674532148
+      ],
+      "completion_rate": 1.0,
+      "wall_seconds": {
+        "mean": 0.027222634659847245,
+        "median": 0.02881022493238561,
+        "p95": 0.03704087663209066,
+        "p99": 0.03704087663209066,
+        "maximum": 0.03704087663209066
+      },
+      "mask_bootstrap_ci95": [
+        0.6216216216216216,
+        0.8913043478260869
+      ]
+    },
+    "small/extreme": {
+      "games": 40,
+      "outcomes": {
+        "mine_loss": 38,
+        "win": 2
+      },
+      "win_rate": 0.05,
+      "win_ci95": [
+        0.013820377146101098,
+        0.165041708179252
+      ],
+      "completion_rate": 1.0,
+      "wall_seconds": {
+        "mean": 0.027222634659847245,
+        "median": 0.02881022493238561,
+        "p95": 0.03704087663209066,
+        "p99": 0.03704087663209066,
+        "maximum": 0.03704087663209066
+      },
+      "mask_bootstrap_ci95": [
+        0.0,
+        0.15384615384615385
+      ]
+    },
+    "small/hard": {
+      "games": 40,
+      "outcomes": {
+        "mine_loss": 35,
+        "win": 5
+      },
+      "win_rate": 0.125,
+      "win_ci95": [
+        0.05459419773541284,
+        0.26112420670238146
+      ],
+      "completion_rate": 1.0,
+      "wall_seconds": {
+        "mean": 0.041270063596311954,
+        "median": 0.043677076406311244,
+        "p95": 0.05850917339557782,
+        "p99": 0.05850917339557782,
+        "maximum": 0.05850917339557782
+      },
+      "mask_bootstrap_ci95": [
+        0.02631578947368421,
+        0.23809523809523808
+      ]
+    },
+    "small/medium": {
+      "games": 40,
+      "outcomes": {
+        "mine_loss": 19,
+        "win": 21
+      },
+      "win_rate": 0.525,
+      "win_ci95": [
+        0.37497106853929735,
+        0.6706477044981831
+      ],
+      "completion_rate": 1.0,
+      "wall_seconds": {
+        "mean": 0.041270063596311954,
+        "median": 0.043677076406311244,
+        "p95": 0.05850917339557782,
+        "p99": 0.05850917339557782,
+        "maximum": 0.05850917339557782
+      },
+      "mask_bootstrap_ci95": [
+        0.35714285714285715,
+        0.7
+      ]
+    }
+  },
+  "timing": "Batched amortized wall time per game; not single-game latency",
+  "click_audit": {
+    "decisions": {
+      "guess": 1255,
+      "confident_single": 72,
+      "confident_batch": 93
+    },
+    "fatal_decisions": {
+      "guess": 268,
+      "confident_batch": 27,
+      "confident_single": 11
+    }
+  },
+  "proof_closure": {
+    "passes": 6324,
+    "clicks": 45695
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "games": 240,
+  "training": {
+    "control": {
+      "step": 400,
+      "target_updates": 400,
+      "complete": true,
+      "best_validation_win_rate": 0.3402777777777778,
+      "elapsed_seconds": 39.30081067606807,
+      "loss": 0.4129565954208374
+    },
+    "posterior": {
+      "step": 400,
+      "target_updates": 400,
+      "complete": true,
+      "best_validation_win_rate": 0.3402777777777778,
+      "elapsed_seconds": 41.06518959486857,
+      "loss": 0.41310182213783264,
+      "posterior_states_since_start": 31,
+      "posterior_labels_since_start": 11868
+    }
+  },
+  "fixed_states": {
+    "original": {
+      "checkpoint_hash": "fdf1042fbf146240c30a0617e1d64759224516a9808fe74b794d2b689a7db3d9",
+      "states": 245,
+      "minimum_risk_choices": 141,
+      "mean_excess_risk": 0.05519475500483871,
+      "ambiguous_brier": 0.0018986401559222628
+    },
+    "control": {
+      "checkpoint_hash": "44e4db4bc335f7d81aa46d42ed4a8252f269226d3f7ae3f858ed3c43ec131cf2",
+      "states": 245,
+      "minimum_risk_choices": 152,
+      "mean_excess_risk": 0.0471997235366501,
+      "ambiguous_brier": 0.001527195658388035
+    },
+    "posterior": {
+      "checkpoint_hash": "5cb31da5196efd9816f15b83741a783b238d1d80b203f1639b55d01296dee43a",
+      "states": 245,
+      "minimum_risk_choices": 151,
+      "mean_excess_risk": 0.04780838805508905,
+      "ambiguous_brier": 0.0015144227037886806
+    },
+    "paired": {
+      "posterior_lower": 1,
+      "posterior_higher": 1
+    }
+  },
+  "paired_win_gains": 2,
+  "paired_win_losses": 0,
+  "delta_ci95": [
+    0.0,
+    0.0211864406779661
+  ],
+  "wins": {
+    "control": 98,
+    "posterior": 100
+  }
+}
