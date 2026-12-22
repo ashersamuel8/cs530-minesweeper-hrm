@@ -417,24 +417,7 @@ A follow-up trace found equal exact mine risk for the original and replacement c
 \begin{figure}[tb]
 \centering
 \small
-\begingroup
-\newcommand{\mctsbar}[3]{\textcolor{#1}{\rule{#2mm}{1.6ex}}\kern0.35em #3}
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}l l l@{}}
-\toprule
-Policy & Win rate (\%) & Wall time (ms/game) \\
-\midrule
-\multicolumn{3}{@{}l}{\textbf{Budget pilot ($n=96$)}} \\
-HRM & \mctsbar{black!52}{27.08}{27.1} & \mctsbar{black!52}{11.9}{119} \\
-MCTS (12) & \mctsbar{teal}{29.17}{29.2} & \mctsbar{teal}{16.9}{169} \\
-MCTS (40) & \mctsbar{teal}{28.13}{28.1} & \mctsbar{teal}{24.7}{247} \\
-\addlinespace
-\multicolumn{3}{@{}l}{\textbf{After clue deduction ($n=240$)}} \\
-Deduction & \mctsbar{black!52}{30.00}{30.0} & \mctsbar{black!52}{21.6}{216} \\
-Deduction + MCTS (12) & \mctsbar{teal}{29.17}{29.2} & \mctsbar{teal}{23.9}{239} \\
-\bottomrule
-\end{tabular}
-\endgroup
+\includegraphics[width=0.9\linewidth]{figures/mcts_win_rate_and_runtime.png}
 \caption{Win rate and mean wall time per game in two paired MCTS development evaluations. Bars start at zero and use the same scale within each metric. Parentheses give the maximum number of simulations per search call. Each comparison uses the same boards across its policies.}
 \label{fig:mcts-development}
 \end{figure}
