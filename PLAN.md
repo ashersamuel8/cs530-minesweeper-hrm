@@ -1,6 +1,6 @@
 # Project plan
 
-Status: December 21, 2026. This is the single plan for the project. The "open threads" and "next steps" in older
+Status: December 22, 2026. This is the single plan for the project. The "open threads" and "next steps" in older
 reports and notes are superseded by it.
 
 **Ground rule:** no classical solver inside any method: no solver-made training labels and no solver/network hybrids.
@@ -104,14 +104,21 @@ and CSP's results on every group.
 
 ## Status
 
-| Piece | Code | Results |
+As of December 22, 2026, 3:40 PM. Who runs what is in
+[`TEAM_RUNS.md`](4_generalization_branch/code/slurm/TEAM_RUNS.md).
+
+| Piece | Done | Still open |
 |---|---|---|
-| HRM vs TRM, short runs | done | 30-minute runs only |
-| Deep recursion, multi-scale HRM/TRM, prop (strategies 1, 3, 4, 5) | done, smoke-tested | architecture runs training on iLab |
-| On-policy recovery (strategy 2) | done | partly: the best model's 4090 continuation used 30% own games (that script version wasn't archived) |
-| Latent optimization, dreaming + search (strategies 6, 7) | done, smoke-tested | none |
-| Non-recursive baseline (E2a) | done, smoke-tested | none |
-| Boards of any shape in the main code, varied-board trainer | done, tested | CSP baseline only |
+| Q1, Q2: architectures | all ten designs, 6 hours each, one seed | second seed of five designs, running |
+| Q2: more thinking at play time (E2b) | 2 and 4 passes on every design: 4 did not help the recursive models overall | `prop` with 5-60 iterations; `deep` with 1 and 8 passes |
+| Q3: boosts | `deep`, `recover`, `rules` and `dream` for 30 minutes against a control: no reliable gain | longer runs of the control, `deep`, `recover` and `rules`, running; `dream` dropped |
+| Q4: unseen boards | HRM medium on validation and the held-out test: 9.4% against CSP's 22.4% | none |
+| Q5: extra training on varied boards | arm B (rectangles) trained | arm C training; validation and held-out test for both |
+| Arm D: varied boards from scratch | Han's HRM, 100,000 updates: 28.3% on the development boards against CSP's 38.8% | not run on validation or test |
+
+Work outside the ground rule, reported separately because it uses exact solving or hand-written clue rules: MCTS,
+opening provably safe cells first, the value network and the two-click rule. The value network's held-out test is
+running.
 
 All code is on the `experiments` branch: [`3_code_and_results/code/`](3_code_and_results/code/) for the agent and
 [`4_generalization_branch/code/`](4_generalization_branch/code/) for varied boards.
@@ -124,6 +131,7 @@ All code is on the `experiments` branch: [`3_code_and_results/code/`](3_code_and
 
 ## Open decisions
 
+- **Decided December 22:** no longer runs of `dream`.
 - **Decided December 21:** architecture runs get 6 training hours each on iLab's RTX A4500s; Q3-Q5 start from the
   current best HRM (HRM medium, 7.3 h) instead of waiting for the comparison's winner, to fit the deadline.
 - **Branches:** merge `experiments` into `main` and delete the merged strategy branches.
