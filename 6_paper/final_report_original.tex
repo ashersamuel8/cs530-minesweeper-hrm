@@ -1,0 +1,295 @@
+\documentclass{article}
+
+\usepackage[preprint]{neurips_2026}
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage{xcolor}         % colors
+\usepackage{graphicx}
+\usepackage{float}
+
+\makeatletter
+\renewcommand{\@notice}{}
+\makeatother
+
+\title{Learning to Solve Minesweeper with Hierarchical Reasoning Models}
+
+\author{
+    Han Wang, Nikolaus Salvatore, Sachan Patel, Sam Kappala
+}
+
+\begin{document}
+
+\maketitle
+
+\section{Introduction}
+
+Neural reasoning models have demonstrated promising capabilities in solving structured problems through iterative computation. However, whether these capabilities extend to environments that require both logical inference and decision-making under uncertainty remains an important question. Minesweeper provides a controlled testbed for studying this intersection. Each revealed clue imposes a local constraint on neighboring cells, while the total mine count introduces global dependencies across the board. Unlike deterministic reasoning tasks such as Sudoku, Minesweeper frequently presents partially observable states in which the underlying solution cannot be uniquely determined. Successful agents must therefore integrate local deduction, global constraint reasoning, and probabilistic decision-making.
+
+Classical Minesweeper solvers typically formulate the game as a constraint satisfaction problem (CSP), employing explicit inference procedures to identify provably safe cells and estimate mine probabilities when deterministic deductions are insufficient \citep{becerra2015minesweeper,tu2017minesweeper,liu2022minesweeper}. Learning-based approaches, including convolutional neural networks and multi-armed bandit methods, offer an alternative by acquiring inference or decision-making strategies from data rather than relying exclusively on handcrafted rules \citep{lordeiro2021minesweeper,sajjad2022minesweeper}. However, their reported performance generally remains below that of competitive classical solvers, particularly on challenging board configurations. This motivates a fundamental question: \emph{to what extent can neural reasoning models acquire constraint inference capabilities without explicitly encoding symbolic deduction rules?}
+
+In this work, we investigate this question using the Hierarchical Reasoning Model (HRM) \citep{wang2025hrm} and the Tiny Recursive Model (TRM) \citep{jolicoeur2025trm}, two architectures that perform reasoning through iterative refinement of latent representations. We hypothesize that recurrent computation provides an inductive bias for capturing interactions among spatially distributed constraints and performing multi-step inference. To examine this hypothesis, we formulate mine inference as a supervised prediction problem in which models estimate cell-level mine probabilities directly from partially revealed boards. We evaluate the resulting agents against classical and previously reported learning-based solvers, examining gameplay performance, model capacity, training dynamics, and generalization across board configurations.
+
+Our experiments demonstrate that recurrent neural reasoning models can approach the performance of specialized constraint-based solvers without explicitly implementing their inference rules. In particular, a 5.7M-parameter HRM achieves win rates of 90.4\%, 77.0\%, and 33.7\% on beginner, intermediate, and expert boards, respectively, outperforming previously reported learning-based approaches in our comparison. We further observe that increasing model capacity does not consistently improve gameplay performance. These findings suggest that learned iterative reasoning is a promising approach to constraint-based problems, while highlighting the importance of distinguishing accurate mine inference from effective sequential decision-making.
+
+Our main contributions are as follows:
+\begin{itemize}
+    \item We adapt recurrent neural reasoning architectures to Minesweeper, investigating their ability to learn constraint inference directly from partially observable board states without handcrafted symbolic deduction rules.
+    \item We conduct an empirical comparison with classical and learning-based solvers, examining the effects of model capacity, training dynamics, and board configuration on gameplay performance.
+    \item We investigate the limitations of learned reasoning and explore inference-time interventions that combine neural predictions with explicit logical deduction and search.
+\end{itemize}
+
+\section{Related Work}
+
+\subsection{Classical Minesweeper Solvers}
+
+Traditional Minesweeper solvers confront the game as a constraint satisfaction problem (CSP), in which each unrevealed cell is a binary variable and each revealed clue constrains the sum of its neighboring variables. Combining constraints allows deterministic identification of cells that are guaranteed to be mines or safe. When deduction alone is insufficient, solvers sample mine configurations consistent with the constraints to estimate per-cell mine probabilities, though the cost of exact enumeration grows substantially with the number of interacting constraints. Building on this framework, \cite{becerra2015minesweeper} investigated constraint-based solving methods, \cite{tu2017minesweeper} introduced PSEQ, a combination of heuristic strategies for improved decision-making across standard difficulty levels, and \citet{liu2022minesweeper} proposed the more recent PAFG strategy, which combines multiple inference and action-selection mechanisms. These approaches establish strong baselines for learned solvers. Unlike these constraint-solving procedures, our model learns the relationship between observed clues and hidden mine locations directly from data.
+
+\subsection{Learning-Based Minesweeper Solvers}
+
+A growing body of work applies machine learning to develop autonomous
+Minesweeper agents, which acquire decision-making strategies from game
+states and action outcomes rather than constraint solving.
+\citet{lordeiro2021minesweeper} formulated Minesweeper decision-making
+as a multi-armed bandit problem, studying how exploration and
+exploitation strategies can be adapted to the game, while
+\citet{sajjad2022minesweeper} employed convolutional neural networks
+to learn the relationship between revealed clues and hidden cells.
+Although these results demonstrate that effective strategies can be
+acquired through learning, reported performance generally remains
+below that of classical solvers, particularly on more difficult board
+configurations. Our approach addresses this gap in performance by using
+recent recurrent reasoning models that are progressively refined rather
+than computed in a single forward pass. We hypothesize that this
+mechanism is better suited to capturing the interacting constraints
+and multi-step deductions that Minesweeper demands.
+
+\subsection{Recurrent Reasoning Models}
+
+The Hierarchical Reasoning Model (HRM), introduced by
+\citet{wang2025hrm}, is a recurrent architecture that solves complex
+reasoning problems with relatively few parameters by maintaining two
+hierarchical reasoning components: a faster, low-level module performing many computational updates
+and a slower high-level module integrating information across them. HRMs have shown strong
+performance on reasoning tasks such as Sudoku, maze
+solving, and abstract reasoning benchmarks, while the subsequently
+introduced Tiny Recursive Model (TRM) of \citet{jolicoeur2025trm}
+demonstrates that iterative refinement remains effective without
+separate hierarchical modules. Minesweeper poses an
+additional challenges compared to these previous tasks. Whereas Sudoku
+requires recovering a unique solution, Minesweeper
+frequently presents states whose solution cannot be exactly
+determined from the available information, so a successful model
+must not only perform logical deductions but also represent
+uncertainty and select actions under incomplete information.
+
+\section{Methods}
+
+\subsection{Board Representation}
+
+We represent a partially revealed Minesweeper board of height
+$H$ and width $W$ in the form
+$\mathbf{x} \in \mathbb{R}^{12 \times H \times W}$.
+Rather than processing a visual representation of the game, the
+model receives a structured representation of the observable
+board state directly from the simulator.
+
+The input representation consists of the following channels:
+
+\begin{itemize}
+    \item \textbf{Clue channels (9):} Binary channels
+    corresponding to each possible mine-adjacency clue, ranging
+    from 0 to 8.
+
+    \item \textbf{Unrevealed cell mask (1):} A binary mask
+    indicating cells whose contents have not yet been revealed.
+
+    \item \textbf{Constant channel (1):} A channel consisting
+    entirely of ones, indicating cells that exist on the board.
+
+    \item \textbf{Mine density channel (1):} A channel containing the 
+    ratio of the number of mines to the number of unrevealed cells, 
+    providing the model with global information about the remaining board.
+\end{itemize}
+
+This representation preserves the spatial relationships between
+cells while also giving both local and global information relevant
+to mine inference. Because the input is spatial rather than
+a fixed-length flattened representation, the convolutional
+architecture can accommodate rectangular boards of varying
+dimensions. The model produces an output of dimensions $H \times W$,
+representing the estimated probability that each corresponding
+cell contains a mine. Predictions for previously revealed
+cells are excluded from action selection.
+
+\subsection{Model Architecture}
+
+%TODO - add architecture diagram from project update here
+
+\subsection{Data Generation}
+
+Training data are generated dynamically with a GPU-accelerated
+Minesweeper simulator that maintains thousands of independent games
+in parallel, eliminating the need for a fixed dataset and providing
+a continuous stream of board configurations and intermediate states.
+Boards are sampled from the five configurations in
+Table \ref{tab:training_boards}, with expert-level boards
+forming 40\% of training batches to increase exposure to more
+difficult problems.
+
+\begin{table}[H]
+    \centering
+    \caption{Board configurations used during training.}
+    \label{tab:training_boards}
+    \begin{tabular}{lrr}
+        \toprule
+        Board dimensions & Mines & Mine density \\
+        \midrule
+        $8 \times 8$   & 10 & 15.63\% \\
+        $9 \times 9$   & 10 & 12.35\% \\
+        $16 \times 16$ & 40 & 15.63\% \\
+        $15 \times 13$ & 40 & 20.51\% \\
+        $30 \times 16$ & 99 & 20.63\% \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Intermediate board states are produced by a helper policy that
+randomly selects safe cells, directing 85\% of its selections to the
+frontier, i.e. the set of unrevealed cells adjacent to at least one
+revealed cell. This lets training trajectories observe a wide range
+of board states without terminating early due to incorrect model
+predictions. The helper is used exclusively for training and is
+not provided to the model at evaluation time. For each generated
+state, the simulator provides the underlying binary mine
+configuration as a supervision target, so the model learns to
+predict hidden mine locations from partially observed boards without
+requiring input from a classical solver.
+
+\subsection{Training Procedure}
+
+% TODO 
+
+\paragraph{Optimization}
+
+% TODO - add training details here: optimizer, learning rate, etc.
+
+\subsection{Monte Carlo Tree Search}
+
+%TODO - describe Monte Carlo Tree Search with RL approach here
+
+\section{Experiments}
+
+\subsection{Experimental Setup}
+
+\subsection{Evaluation Metrics}
+
+\section{Results}
+
+\subsection{Main Results}
+
+\subsubsection{Performance of Standalone HRM}
+
+Table \ref{tab:standalone_results} presents the performance of our
+standalone HRM configurations across the three standard Minesweeper
+difficulty levels, compared to previously reported results from
+classical and learning-based solvers. HRM-Medium achieves win rates
+of 90.4\%, 77.0\%, and 33.7\% on beginner, intermediate, and
+expert-level boards. Our best result comes within about 1 percentage points of
+the CSP reference across all three levels, demonstrating
+that a small neural network can achieve gameplay performance comparable 
+to a classical constraint satisfaction solver without programmed constraint satisfaction rules. Both HRM configurations also outperform the previously published learning-based
+approaches in our comparison across all difficulty levels. Relative
+to the CNN agent in \citet{sajjad2022minesweeper},
+HRM-Medium improves win rates by 2.0, 8.2, and 12.2 percentage
+points, corresponding to a 56.7\% relative improvement on expert
+boards, and it substantially outperforms the multi-armed bandit
+approach in \citet{lordeiro2021minesweeper}. However, our HRM-Medium still falls behind the reported PSEQ and PAFG results by 6.4 and 6.0 percentage points on expert boards,
+which leaves room for improvement by including planning mechanisms like
+Monte Carlo Tree Search to our model training.
+
+\paragraph{Effects of model capacity.}
+
+Despite containing approximately four times as many parameters,
+HRM-Large does not consistently outperform HRM-Medium. It reaches
+only a marginally higher win rate on beginner boards, while
+HRM-Medium leads by 4.5 and 4.4 percentage points on intermediate
+and expert boards. HRM-Medium also achieves higher win rates earlier
+in training, particularly on more difficult configurations
+(Figure~\ref{fig:training_curves}). These observations suggest that
+increased capacity and computational cost do not directly translate
+into improved performance under our training conditions. Figure \ref{fig:training_curves} shows
+model performance across each of the board difficulties over the training process. A brief dip
+in performance is visible in the expert training curves, which is the result of continuing training
+from a saved checkpoint that appeared to have a more negative impact on the larger model during
+training.
+
+\begin{table}[H]
+    \centering
+    \label{tab:standalone_results}
+    \begin{tabular}{lrrr}
+        \toprule
+        Method & Beginner & Intermediate & Expert \\
+        \midrule
+        \multicolumn{4}{l}{\textit{Classical solvers}} \\
+        PSEQ \citep{tu2017minesweeper}
+            & 81.8 & 78.2 & 40.1 \\
+        PAFG \citep{liu2022minesweeper}
+            & 87.9 & 78.2 & 39.7 \\
+        CSP \citep{becerra2015minesweeper}
+            & 91.3 & 75.9 & 32.9 \\
+        \midrule
+        \multicolumn{4}{l}{\textit{Learning-based solvers}} \\
+        Multi-armed bandit \citep{lordeiro2021minesweeper}
+            & 77.0 & 57.9 & 4.1 \\
+        CNN \citep{sajjad2022minesweeper}
+            & 88.4 & 68.8 & 21.5 \\
+        \midrule
+        \multicolumn{4}{l}{\textit{Proposed models}} \\
+        HRM-Medium (5.7M)
+            & 90.4 & \textbf{77.0} & \textbf{33.7} \\
+        HRM-Large (22.6M)
+            & \textbf{90.9} & 72.5 & 29.3 \\
+        \bottomrule
+    \end{tabular}
+    \caption{
+        Win rates (\%) of classical and learning-based
+        Minesweeper solvers across standard difficulty levels.
+        Bold values indicate the highest win rate among
+        learning-based approaches for each difficulty level.
+        Beginner board dimensions differ between some
+        previously published approaches.
+    }
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/additional-training.png}
+    \caption{
+        Win rate throughout training for HRM-Medium
+        (5.7M parameters) and HRM-Large (22.6M parameters)
+        across beginner, intermediate, and expert board
+        configurations. Performance is shown as a function
+        of elapsed training time (top) and the number of
+        optimization steps (bottom). Dashed horizontal
+        lines indicate the classical CSP reference.
+    }
+    \label{fig:training_curves}
+\end{figure}
+
+
+\subsubsection{Performance with Monte Carlo Tree Search}
+
+\subsection{Generalization}
+
+\section{Conclusion}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

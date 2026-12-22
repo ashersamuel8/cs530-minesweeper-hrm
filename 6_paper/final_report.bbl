@@ -1,0 +1,61 @@
+\begin{thebibliography}{9}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Becerra(2015)]{becerra2015minesweeper}
+David~J. Becerra.
+\newblock Algorithmic approaches to playing minesweeper, 2015.
+\newblock Senior thesis, Harvard University.
+
+\bibitem[Dang and Rawlinson(2025)]{dang2025hrmagent}
+Long~H. Dang and David Rawlinson.
+\newblock {HRM-Agent}: Training a recurrent reasoning model in dynamic
+  environments using reinforcement learning, 2025.
+\newblock arXiv:2510.22832.
+
+\bibitem[Jolicoeur-Martineau(2025)]{jolicoeur2025trm}
+Alexia Jolicoeur-Martineau.
+\newblock Less is more: Recursive reasoning with tiny networks, 2025.
+\newblock arXiv:2510.04871.
+
+\bibitem[Liu et~al.(2022)Liu, Huang, Naying, Khalid, and
+  Iida]{liu2022minesweeper}
+Chang Liu, Shunqi Huang, Gao Naying, Mohd Nor~Akmal Khalid, and Hiroyuki Iida.
+\newblock A solver of single-agent stochastic puzzle: A case study with
+  {Minesweeper}.
+\newblock \emph{Knowledge-Based Systems}, 246:\penalty0 108630, 2022.
+
+\bibitem[Lordeiro et~al.(2020)Lordeiro, Haddad, and
+  Cardoso]{lordeiro2021minesweeper}
+Igor~Q. Lordeiro, Diego~B. Haddad, and Douglas~O. Cardoso.
+\newblock Multi-armed bandits for {Minesweeper}: Profiting from
+  exploration-exploitation synergy, 2020.
+\newblock arXiv:2007.12824.
+
+\bibitem[Sajjad(2022)]{sajjad2022minesweeper}
+M.~Hamza Sajjad.
+\newblock Neural network learner for {Minesweeper}, 2022.
+\newblock arXiv:2212.10446.
+
+\bibitem[Studholme(2001)]{studholme2001minesweeper}
+Chris Studholme.
+\newblock Minesweeper as a constraint satisfaction problem, 2001.
+\newblock University of Toronto.
+  \url{https://www.cs.toronto.edu/~cvs/minesweeper/minesweeper.pdf}.
+
+\bibitem[Tu et~al.(2017)Tu, Li, Chen, Zu, and Gu]{tu2017minesweeper}
+Jinzheng Tu, Tianhong Li, Shiteng Chen, Chong Zu, and Zhaoquan Gu.
+\newblock Exploring efficient strategies for minesweeper.
+\newblock In \emph{AAAI Workshops}, 2017.
+
+\bibitem[Wang et~al.(2025)Wang, Li, Sun, Chen, Liu, Wu, Lu, Song, and
+  Abbasi~Yadkori]{wang2025hrm}
+Guan Wang, Jin Li, Yuhao Sun, Xing Chen, Changling Liu, Yue Wu, Meng Lu, Sen
+  Song, and Yasin Abbasi~Yadkori.
+\newblock Hierarchical reasoning model, 2025.
+\newblock arXiv:2506.21734.
+
+\end{thebibliography}
