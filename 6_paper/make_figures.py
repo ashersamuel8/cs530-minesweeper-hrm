@@ -119,32 +119,39 @@ def training_curves():
                 if r['run'] == run and v:
                     p.append((float(r['train_hours']), int(r['updates']) / 1000, 100 * float(v)))
             pts[run, b] = sorted(p)
-    fig, axes = plt.subplots(2, 3, figsize=(5.5, 3.5), layout='constrained')
-    top = {'9x9/10': 100, '16x16/40': 100, '30x16/99': 40}
-    for j, (b, name, csp) in enumerate(zip(B, ('Beginner', 'Intermediate', 'Expert'), (91.5, 76.3, 34.4))):
-        for i in (0, 1):
-            ax = axes[i, j]
-            for run, col in (('hrm_medium', ORANGE), ('hrm_large', BLUE)):
-                ax.plot([p[i] for p in pts[run, b]], [p[2] for p in pts[run, b]], color=col, lw=1.3,
-                        marker='o', ms=2.2, mew=0)
-            ax.axhline(csp, color=INK, lw=.8, ls=(0, (4, 2)), zorder=1)
-            ax.set_ylim(0, top[b])
-            ax.set_xlim(0, 20 if i == 0 else 4000)
-            ax.set_xticks([0, 5, 10, 15, 20] if i == 0 else [0, 2000, 4000], None if i == 0 else ['0', '2M', '4M'])
-            ax.grid(color=GRID, lw=.5)
-            ax.set_axisbelow(True)
-            ax.tick_params(length=0, labelsize=7.5)
-            for s in ('top', 'right'):
-                ax.spines[s].set_visible(False)
-            if i == 0:
-                ax.set_title(name, fontsize=8.5, color=INK)
-            if j == 0:
-                ax.set_ylabel('Win rate (%)')
-            ax.set_xlabel('Training hours' if i == 0 else 'Updates')
-    h = [plt.Line2D([], [], color=ORANGE, lw=1.6, marker='o', ms=3), plt.Line2D([], [], color=BLUE, lw=1.6, marker='o', ms=3),
-         plt.Line2D([], [], color=INK, lw=.8, ls=(0, (4, 2)))]
-    fig.legend(h, ['HRM-Medium', 'HRM-Large', 'CSP solver'], ncols=3, frameon=False, loc='outside upper center', fontsize=8)
-    save(fig, 'training_curves.pdf')
+    style = {'hrm_medium': ('HRM-Medium', '#00a087', '^', 3.4), 'hrm_large': ('HRM-Large', '#9b1b5a', 'D', 2.7)}
+    lim = {'9x9/10': (70, 95), '16x16/40': (0, 90), '30x16/99': (0, 60)}
+    with plt.rc_context({'font.family': 'serif', 'font.serif': ['Times New Roman', 'Times', 'STIXGeneral'],
+                         'axes.edgecolor': 'black', 'axes.linewidth': .7, 'axes.labelcolor': 'black',
+                         'xtick.color': 'black', 'ytick.color': 'black', 'text.color': 'black'}):
+        fig, axes = plt.subplots(2, 3, figsize=(5.5, 3.4), constrained_layout=True)
+        for j, (b, name, csp) in enumerate(zip(B, ('Beginner 9×9', 'Intermediate 16×16', 'Expert 30×16'), (91.5, 76.3, 34.4))):
+            for i in (0, 1):
+                ax = axes[i, j]
+                for run in sorted(style, key=lambda r: -pts[r, b][-1][2]):      # legend: better final result first
+                    label, col, mark, size = style[run]
+                    x, y = [p[i] for p in pts[run, b]], [p[2] for p in pts[run, b]]
+                    ax.plot(x, y, color=col, lw=1, marker=mark, ms=size, mec='white', mew=.3,
+                            label=f'{label} {y[-1]:.1f}%')
+                ax.axhline(csp, color='#555555', lw=.8, ls=(0, (4, 2)), zorder=1)
+                ax.text(.03, csp + .012 * (lim[b][1] - lim[b][0]), f'CSP {csp}%', color='#555555', fontsize=7.5,
+                        va='bottom', transform=ax.get_yaxis_transform())
+                ax.set_ylim(*lim[b])
+                ax.set_xlim(0, 20.5 if i == 0 else 4000)
+                ax.set_xticks([0, 5, 10, 15, 20] if i == 0 else [0, 1000, 2000, 3000, 4000])
+                ax.grid(axis='y', color=GRID, lw=.5)
+                ax.set_axisbelow(True)
+                ax.tick_params(length=2.5, width=.7, labelsize=7.5)
+                for s in ('top', 'right'):
+                    ax.spines[s].set_visible(False)
+                ax.legend(frameon=False, fontsize=7.5, loc='upper right' if j == 2 else 'lower right', handlelength=1.8,
+                          labelspacing=.25, borderaxespad=.1, handletextpad=.5)
+                if i == 0:
+                    ax.set_title(name, fontsize=9.5)
+                if j == 0:
+                    ax.set_ylabel('Win rate (%)', fontsize=9)
+                ax.set_xlabel('Training time (h)' if i == 0 else 'Updates (thousands)', fontsize=9)
+        save(fig, 'training_curves.pdf')
 
 
 if __name__ == '__main__':
