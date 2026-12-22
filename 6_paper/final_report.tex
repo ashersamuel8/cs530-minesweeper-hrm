@@ -13,9 +13,6 @@
 \usepackage{graphicx}
 \usepackage{float}
 
-% Text still waiting for a result shows in red. Search for \todo to find every gap.
-\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
-
 \makeatletter
 \renewcommand{\@notice}{}
 \makeatother
@@ -33,112 +30,72 @@
 \maketitle
 
 \begin{abstract}
-Minesweeper combines logical deduction with decisions under uncertainty, which makes it a useful test for neural reasoning models. We train Hierarchical Reasoning Models (HRMs) to predict mine locations directly from partially revealed boards, without programmed deduction rules or solver-generated labels. A 5.7M-parameter HRM wins 89.9\%, 76.8\%, and 31.5\% of beginner, intermediate, and expert games. This exceeds the learning-based results we compare against and comes within three percentage points of a classical constraint solver. In a controlled comparison of hierarchical, recursive, and feed-forward networks, hierarchy gives no consistent benefit, while three recursive designs outperform a feed-forward network of about the same size on expert boards. Monte Carlo Tree Search on forced guesses gives no clear gain. To separate inference from guessing, we also give the agent exact mine probabilities from a solver. On the same expert boards these alone raise the win rate only from 35.4\% to 36.9\%, which is not significant, while adding one step of lookahead with a learned value function raises it to 39.8\%. A control without the HRM gains just as much. On boards of unfamiliar shapes and sizes, the network falls well behind the classical solver.
+Minesweeper rewards both accurate mine predictions and choices that make later moves safer. We trained a 5.7-million-parameter Hierarchical Reasoning Model (HRM) to predict mines directly from simulated boards. It won 89.9\% of beginner, 76.8\% of intermediate and 31.5\% of expert games, within three percentage points of our classical constraint solver. In a separate six-hour comparison, two networks that reuse a single module each won 27.4\% of expert games versus 21.2\% for a similarly sized feed-forward network. On boards of varied shape, letting simple clue rules open every provably safe cell before each network decision raised the win rate from 30.7\% to 36.7\%. We then isolated the choice of guess on 4,000 shared expert boards. The HRM won 35.4\%, an exact solver choosing the safest cell won 36.9\%, and combining exact probabilities with learned lookahead won 39.8\%. A two-click survival rule won 41.1\%. On shared boards, planning improved on simply choosing the safest cell. On unfamiliar board shapes the standalone HRM struggled to transfer what it learned.
 \end{abstract}
 
-\section{Introduction}
+\section{What makes a good move in Minesweeper?}
 
-Neural reasoning models have demonstrated promising capabilities in solving structured problems through iterative computation. However, whether these capabilities extend to environments that require both logical inference and decision-making under uncertainty remains an important question. Minesweeper provides a controlled testbed for studying this intersection. Each revealed clue imposes a local constraint on neighboring cells, while the total mine count introduces global dependencies across the board. Unlike deterministic reasoning tasks such as Sudoku, Minesweeper frequently presents partially observable states in which the underlying solution cannot be uniquely determined. Successful agents must therefore integrate local deduction, global constraint reasoning, and probabilistic decision-making. Even deciding whether a partially revealed board is consistent is NP-complete \citep{kaye2000minesweeper}.
+Each number tells you how many adjacent cells hide mines, including diagonals. If a revealed 1 has only one covered neighbor, that neighbor must be a mine. If it has two covered neighbors, the clue alone cannot tell you which one to avoid. Other clues might settle the question. Sometimes even the entire board leaves it open.
 
-Classical Minesweeper solvers typically formulate the game as a constraint satisfaction problem (CSP), employing explicit inference procedures to identify provably safe cells and estimate mine probabilities when deterministic deductions are insufficient \citep{becerra2015minesweeper,tu2017minesweeper,liu2022minesweeper}. Learning-based approaches, including convolutional neural networks and multi-armed bandit methods, offer an alternative by acquiring inference or decision-making strategies from data rather than relying exclusively on handcrafted rules \citep{lordeiro2021minesweeper,sajjad2022minesweeper}. However, their reported performance generally remains below that of competitive classical solvers, particularly on challenging board configurations. This motivates a fundamental question: \emph{to what extent can neural reasoning models acquire constraint inference capabilities without explicitly encoding symbolic deduction rules?}
+The player wins by opening every safe cell. A single mine ends the game. That makes two skills valuable. The player must infer where the mines could be, then choose a move when the clues leave several possibilities.
 
-In this work, we investigate this question using the Hierarchical Reasoning Model (HRM) \citep{wang2025hrm} and the Tiny Recursive Model (TRM) \citep{jolicoeur2025trm}, two architectures that perform reasoning through iterative refinement of latent representations. We hypothesize that recurrent computation provides an inductive bias for capturing interactions among spatially distributed constraints and performing multi-step inference. To examine this hypothesis, we formulate mine inference as a supervised prediction problem in which models estimate cell-level mine probabilities directly from partially revealed boards. We evaluate the resulting agents against classical and previously reported learning-based solvers, examining gameplay performance, model capacity, training dynamics, and generalization across board configurations.
+\paragraph{Background and related work.} A classical solver treats each covered cell as a variable with two possibilities, safe or mined. Each clue restricts which combinations are possible. This is a \emph{constraint satisfaction problem} (CSP). Even checking that a board has a consistent solution is NP-complete \citep{kaye2000minesweeper}. Practical solvers combine deductions with strategies for choosing among uncertain cells \citep{becerra2015minesweeper,tu2017minesweeper,liu2022minesweeper}.
 
-Our experiments demonstrate that recurrent neural reasoning models can approach the performance of specialized constraint-based solvers without explicitly implementing their inference rules. In particular, a 5.7M-parameter HRM achieves win rates of 89.9\%, 76.8\%, and 31.5\% on beginner, intermediate, and expert boards, respectively, outperforming previously reported learning-based approaches in our comparison. We further observe that increasing model capacity does not consistently improve gameplay performance. These findings suggest that learned iterative reasoning is a promising approach to constraint-based problems, while highlighting the importance of distinguishing accurate mine inference from effective sequential decision-making.
+Earlier learning approaches include a multi-armed bandit that learns from action outcomes \citep{lordeiro2021minesweeper} and a convolutional network that learns patterns in visible clues \citep{sajjad2022minesweeper}. We study a player that repeatedly revisits the same clues before acting.
 
-Our main contributions are as follows:
-\begin{itemize}
-    \item We adapt recurrent neural reasoning architectures to Minesweeper, investigating their ability to learn constraint inference directly from partially observable board states without handcrafted symbolic deduction rules.
-    \item We conduct an empirical comparison with classical and learning-based solvers, examining the effects of model capacity, training dynamics, and board configuration on gameplay performance.
-    \item We investigate the limitations of learned reasoning and test search and lookahead at play time, using exact mine probabilities to separate the effect of better guessing from that of better inference.
-\end{itemize}
+We first ask how close a learned player comes to a classical solver. We then test whether hierarchy or repeated computation explains its performance. Finally, we use the player's mistakes to design better guesses and test whether those strategies transfer to unfamiliar boards.
 
-\section{Related Work}
+\clearpage
+\section{The task and the player}
 
-\subsection{Classical Minesweeper Solvers}
+Our standard games start with a safe click in the top-left corner. Beginner boards have 10 mines in $9\times9$ cells, intermediate boards have 40 in $16\times16$, and expert boards have 99 in $30\times16$. We measure the fraction of games won. Figure~\ref{fig:example_game} shows the two kinds of decision a player faces.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.84\textwidth]{figures/example_game.pdf}
+    \caption{
+        Two moves by HRM-Medium in one $16 \times 16$ game, chosen as an
+        illustration. Orange outlines mark the cells it opens. (a) It
+        opens 14 cells, which are exactly the cells that the clues prove
+        safe. (b) Three moves later no covered cell is provably safe. It
+        picks the cell with the lowest predicted risk, 24.9\%, where exact
+        counting gives 25\%, and hits a mine.
+    }
+    \label{fig:example_game}
+\end{figure}
 
-Traditional Minesweeper solvers confront the game as a constraint satisfaction problem (CSP), in which each unrevealed cell is a binary variable and each revealed clue constrains the sum of its neighboring variables. Combining constraints allows deterministic identification of cells that are guaranteed to be mines or safe. When deduction alone is insufficient, solvers sample mine configurations consistent with the constraints to estimate per-cell mine probabilities, though the cost of exact enumeration grows substantially with the number of interacting constraints. Building on this framework, \cite{becerra2015minesweeper} investigated constraint-based solving methods, \cite{tu2017minesweeper} introduced PSEQ, a combination of heuristic strategies for improved decision-making across standard difficulty levels, and \citet{liu2022minesweeper} proposed the more recent PAFG strategy, which combines multiple inference and action-selection mechanisms. These approaches establish strong baselines for learned solvers. Unlike these constraint-solving procedures, our model learns the relationship between observed clues and hidden mine locations directly from data.
+In Figure~\ref{fig:example_game}b, the player estimates the risk almost perfectly and still loses. Even a player that knows the exact odds must decide which risk to take. Two equally safe clicks can reveal very different amounts of information.
 
-\subsection{Learning-Based Minesweeper Solvers}
+\subsection{How the network learns to play}
 
-A growing body of work applies machine learning to develop autonomous
-Minesweeper agents, which acquire decision-making strategies from game
-states and action outcomes rather than constraint solving.
-\citet{lordeiro2021minesweeper} formulated Minesweeper decision-making
-as a multi-armed bandit problem, studying how exploration and
-exploitation strategies can be adapted to the game, while
-\citet{sajjad2022minesweeper} employed convolutional neural networks
-to learn the relationship between revealed clues and hidden cells.
-Although these results demonstrate that effective strategies can be
-acquired through learning, reported performance generally remains
-below that of classical solvers, particularly on more difficult board
-configurations. Our approach addresses this gap in performance by using
-recent recurrent reasoning models that are progressively refined rather
-than computed in a single forward pass. We hypothesize that this
-mechanism is better suited to capturing the interacting constraints
-and multi-step deductions that Minesweeper demands.
+We train a Hierarchical Reasoning Model (HRM) \citep{wang2025hrm} on simulated games. The simulator knows where it put the mines, so it can check every prediction without calling a solver. The network sees the clues, the covered cells, the board outline and the ratio of mines to covered cells. It learns from its errors on individual cells. It receives no reward for winning a game.
 
-\subsection{Recurrent Reasoning Models}
+The HRM revisits the board several times before acting. One part updates twice for every update of the other, so information from nearby clues can travel across the board. The network carries both parts' internal states from move to move \citep{dang2025hrmagent}. This lets a newly revealed clue refine the previous estimate.
 
-The Hierarchical Reasoning Model (HRM), introduced by
-\citet{wang2025hrm}, is a recurrent architecture that solves complex
-reasoning problems with relatively few parameters by maintaining two
-hierarchical reasoning components: a faster, low-level module performing many computational updates
-and a slower high-level module integrating information across them. HRMs have shown strong
-performance on reasoning tasks such as Sudoku, maze
-solving, and abstract reasoning benchmarks, while the subsequently
-introduced Tiny Recursive Model (TRM) of \citet{jolicoeur2025trm}
-demonstrates that iterative refinement remains effective without
-separate hierarchical modules. Minesweeper poses
-additional challenges compared to these previous tasks. Whereas Sudoku
-requires recovering a unique solution, Minesweeper
-frequently presents states whose solution cannot be exactly
-determined from the available information, so a successful model
-must not only perform logical deductions but also represent
-uncertainty and select actions under incomplete information.
+The player opens every cell whose predicted mine risk is below 0.2\%. If none qualifies, it opens the single cell with the lowest estimated risk. We call this a \emph{guess}. The threshold describes the player's confidence. A solver might still be able to prove a cell safe.
 
-\section{Methods}
+\clearpage
+\subsection{Why combine local updates with a board-wide summary?}\label{app:model}
 
-\subsection{Board Representation}
+A clue constrains its immediate neighbors, but the remaining mine count links distant regions. We use convolutions for local patterns and a pooled summary for that global dependence. Repeating these operations lets a deduction in one region affect predictions elsewhere.
 
-We represent a partially revealed Minesweeper board of height
-$H$ and width $W$ in the form
-$\mathbf{x} \in \mathbb{R}^{12 \times H \times W}$.
-Rather than processing a visual representation of the game, the
-model receives a structured representation of the observable
-board state directly from the simulator.
+For each cell we provide 12 inputs. Nine indicators encode the visible numbers 0 through 8. Two masks mark covered cells and playable cells respectively. The playable mask is one everywhere on a rectangle and zero in holes on irregular boards. The last input repeats the total mine count divided by the number of covered cells. Only covered, playable cells can be selected.
 
-The input representation consists of the following channels:
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/hrm_agent.pdf}
+    \caption{
+        How the HRM makes one move. Top: the board is embedded as
+        $\tilde{x}$, two segments update the hidden states, and the
+        output head predicts one mine probability per cell. Both
+        segments read $\tilde{x}$. Bottom: inside one segment, the
+        low-level module $f_L$ runs twice before each update of the
+        high-level module $f_H$. Bold outlines mark the only two module
+        updates that gradients flow through.
+    }
+    \label{fig:architecture}
+\end{figure}
 
-\begin{itemize}
-    \item \textbf{Clue channels (9):} Binary channels
-    corresponding to each possible mine-adjacency clue, ranging
-    from 0 to 8.
-
-    \item \textbf{Unrevealed cell mask (1):} A binary mask
-    indicating cells whose contents have not yet been revealed.
-
-    \item \textbf{Constant channel (1):} A channel consisting
-    entirely of ones, indicating cells that exist on the board.
-
-    \item \textbf{Mine density channel (1):} A channel containing the 
-    ratio of the number of mines to the number of unrevealed cells, 
-    providing the model with global information about the remaining board.
-\end{itemize}
-
-This representation preserves the spatial relationships between
-cells while also giving both local and global information relevant
-to mine inference. Because the input is spatial rather than
-a fixed-length flattened representation, the convolutional
-architecture can accommodate rectangular boards of varying
-dimensions. The model produces an output of dimensions $H \times W$,
-representing the estimated probability that each corresponding
-cell contains a mine. Predictions for previously revealed
-cells are excluded from action selection.
-
-\subsection{Model Architecture}
-
-Figure~\ref{fig:architecture} shows how the HRM makes one move. A $3\times3$ convolution maps the 12 input channels to $d$ channels and gives an embedding $\tilde{x} \in \mathbb{R}^{d \times H \times W}$. A recurrent core then refines two hidden states, and a head of two $1\times1$ convolutions with a GELU between them, followed by a sigmoid, returns one mine probability per cell.
+A $3\times3$ convolution maps the 12 input channels to $d$ channels and gives an embedding $\tilde{x} \in \mathbb{R}^{d \times H \times W}$. A recurrent core then refines two hidden states, and a head of two $1\times1$ convolutions with a GELU between them, followed by a sigmoid, returns one mine probability per cell.
 
 \paragraph{Recurrent core.} The core keeps a slow high-level state $z_H$ and a fast low-level state $z_L$, both with the same shape as $\tilde{x}$. Each has its own update module, $f_H$ or $f_L$. A module adds its second argument to its state and then applies four residual blocks of the form
 \begin{equation}
@@ -156,36 +113,364 @@ The head then reads $z_H$. We run two passes per move, so each move goes through
 
 \paragraph{Memory between moves.} Following HRM-Agent \citep{dang2025hrmagent}, the hidden states at the end of one move are the starting states for the next move of the same game. Every game starts from the same fixed random states.
 
+\clearpage
+\subsection{Which training choices improved play?}
+
+A weak player often dies before reaching the endgame. Training only on its own moves would then give it little practice with nearly solved boards. We used a helper that sees the mine layout and selects safe cells during training. At evaluation the player sees only the public board.
+
+\paragraph{Focus on cells constrained by clues.}
+The \emph{frontier} consists of covered cells next to a revealed clue. Two cells far from any clue can be indistinguishable, whereas a frontier cell may be forced by several overlapping clues. The helper directs 85\% of its selections to the frontier. In the binary cross-entropy loss, each frontier prediction receives four times the weight of a distant cell. The simulator supplies the actual mine labels (Appendix~\ref{app:training}). We did not isolate the effects of these two choices.
+
+\paragraph{Expose the player to its own decisions.}
+The helper can reach positions that the learned player rarely visits. To reduce this mismatch, HRM-Medium played 30\% of its training games after the first five hours. Its expert win rate rose from 25.2\% at five hours to 31.5\% for the selected 7.3-hour weights. Training also continued at a lower learning rate on a faster GPU. Without a matching continuation using only the helper, we cannot assign that gain to the change in who selected the moves.
+
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth]{figures/hrm_agent.pdf}
+    \includegraphics[width=\textwidth]{figures/training_curves.pdf}
     \caption{
-        How the HRM makes one move. Top: the board is embedded as
-        $\tilde{x}$, two segments update the hidden states, and the
-        output head predicts one mine probability per cell. Both
-        segments read $\tilde{x}$. Bottom: inside one segment, the
-        low-level module $f_L$ runs twice before each update of the
-        high-level module $f_H$. Bold outlines mark the only two module
-        updates that gradients flow through.
+        Win rates by elapsed time and optimizer updates. Dashed lines show the CSP rerun. At five hours we changed GPUs and began plotting moving averages of weights. The last points show final evaluations, including the selected 7.3-hour checkpoint for HRM-Medium.
     }
-    \label{fig:architecture}
+    \label{fig:training_curves}
 \end{figure}
 
-\paragraph{Playing a game.}
-The agent reveals every cell with a predicted mine probability below 0.2\%. If there is none, it reveals the single cell with the lowest predicted probability, which we call a \emph{forced guess}.
+\paragraph{Average weights to stabilize predictions.}
+A small change near the 0.2\% threshold can change an entire game. We therefore evaluated an exponential moving average of the weights alongside the latest update. In the five-hour checkpoint selection, averaging raised expert wins from 13.7\% to 25.5\% for Medium and from 12.7\% to 22.0\% for Large. The independent evaluations of those selected weights gave 25.2\% and 21.6\%, respectively.
 
-\paragraph{Alternative architectures.}
-To test which parts of the design matter, we also train the following networks at a similar size:
-\begin{itemize}
-    \item \textbf{HRM, full gradient:} the same HRM, but with gradients through its whole last cycle instead of only the last $f_L$ and $f_H$ updates.
-    \item \textbf{TRM:} one shared network that refines a latent state three times and then updates its answer, twice per pass, with gradients through the last round.
-    \item \textbf{Multi-scale HRM and TRM:} part of the hidden state is kept on a grid half as fine. Each has a control with the same wiring at full resolution.
-    \item \textbf{Propagation network:} a single block applied 30 times per pass, and a random 10 to 30 times during training.
-    \item \textbf{Feed-forward networks:} no repeated layers and no memory between moves. The 8-block version has the same number of parameters as HRM-Medium. The 48-block version matches its depth of computation and has 33.7M parameters.
-\end{itemize}
+\clearpage
+\section{How close can a learned player get to a classical solver?}
+\label{sec:standard}
 
-\subsection{Data Generation}
+We tested each HRM on 3,000 beginner ($9\times9$), 2,000 intermediate ($16\times16$) and 1,500 expert ($30\times16$) games. We also ran the CSP solver of \citet{studholme2001minesweeper} under the same rules for 2,000 games per level.
 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/standalone_results.pdf}
+    \caption{
+        Win rates (\%) of classical and learning-based Minesweeper solvers
+        on the three standard difficulty levels. Published results are from
+        \citet{tu2017minesweeper} (PSEQ-D256), \citet{liu2022minesweeper} (PAFR),
+        \citet{becerra2015minesweeper} (CSP),
+        \citet{lordeiro2021minesweeper} (multi-armed bandit), and
+        \citet{sajjad2022minesweeper} (CNN). Our rerun uses the CSP solver of
+        \citet{studholme2001minesweeper}. Beginner board dimensions differ
+        between some previously published approaches. For \citet{liu2022minesweeper}
+        we plot the result in which only the first click is guaranteed safe,
+        as in our games \citep{liu2022thesis}.
+    }
+    \label{fig:standalone_results}
+\end{figure}
+
+HRM-Medium finished 1.6 percentage points behind our CSP solver on beginner boards, 0.5 ahead on intermediate and 2.9 behind on expert. It exceeded the published CNN result of \citet{sajjad2022minesweeper} on expert boards by 10.0 points, while the stronger classical strategies PSEQ-D256 and PAFR led it by 8.6 and 8.2 points. The full PAFG strategy of \citet{liu2022minesweeper} reaches 96.4\%, 86.3\% and 45.6\%, but under an easier rule that also keeps the first click's neighbors free of mines \citep{liu2022thesis}. The rerun gives the fairest comparison because published evaluations can differ in their rules and board sizes.
+
+Quadrupling the parameter count from 5.7 million to 22.6 million gave no clear improvement. The smaller model also trained on some of its own games, so this comparison cannot isolate model size. We next trained a separate set of models under a common time budget.
+
+\subsection{Why the expert win rate changes across experiments}
+\begin{table}[H]
+\centering\small
+\caption{Which HRM result to use for each question. Each row has its own comparison group.}
+\begin{tabular}{@{}llrl@{}}
+\toprule
+Question & HRM tested & Expert wins & Games \\
+\midrule
+How close is it to the CSP solver? & Medium, 7.3 hours & 31.5\% & 1,500 \\
+Which architecture helps? & Six-hour HRM & 22.2\% & 1,500 \\
+Can better guesses help? & Medium, 7.3 hours & 35.4\% & 4,000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The first and last rows use the same trained network on different sets of boards. To evaluate a change in strategy, we compare how often two players win on exactly the same boards. This lets us count when the change rescues a loss and when it costs a win. The tree search pilot uses a separate player on mixed layouts, so its scores are outside this table.
+
+\clearpage
+\section{Does hierarchy help? Is recursion better?}
+\label{sec:arch}
+
+Hierarchy assigns fast and slow updates to separate modules. Recursion reuses a computation. To separate these ideas, we test a shared module, a repeated block and two feed-forward controls. Eight independent blocks match the HRM's parameter count. Forty-eight match its depth but require 33.7 million parameters.
+
+We gave each design six hours on an RTX A4500. Each played its own random games, with 3,000 per beginner configuration, 2,000 per intermediate configuration and 1,500 on expert. The HRM in Table~\ref{tab:architectures} is a fresh training run with a shorter budget and different hardware. Its 22.2\% expert score belongs to this comparison. The 31.5\% in Figure~\ref{fig:standalone_results} belongs to the longer training study.
+
+\begin{table}[H]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \caption{
+        Win rates (\%) after six hours of training from scratch.
+        ``Unsafe'' is the share of expert games lost on a cell the
+        model judged safe. The 95\% intervals are at most $\pm 1.6$
+        points on the first two boards and $\pm 2.3$ on the others.
+    }
+    \label{tab:architectures}
+    \begin{tabular}{lrrrrrrr}
+        \toprule
+        & & \multicolumn{5}{c}{Win rate} & \\
+        \cmidrule(lr){3-7}
+        Model & Updates & $8 \times 8$ & $9 \times 9$ & $16 \times 16$ & $15 \times 13$ & Expert & Unsafe \\
+        \midrule
+        HRM & 491k & 76.9 & 90.4 & 71.1 & 40.9 & 22.2 & 21.4 \\
+        HRM, full gradient & 418k & 75.0 & 87.2 & 70.2 & 40.5 & 27.1 & 14.4 \\
+        HRM, multi-scale & 632k & 79.8 & 91.4 & 72.9 & 42.6 & 21.9 & 25.5 \\
+        HRM, multi-scale control & 487k & 76.1 & 88.6 & 68.0 & 42.0 & 21.7 & 28.9 \\
+        TRM & 270k & 76.5 & 88.3 & 71.4 & 41.2 & 27.4 & 8.0 \\
+        TRM, multi-scale & 516k & 79.6 & 90.8 & 72.4 & 39.0 & 20.8 & 25.1 \\
+        TRM, multi-scale control & 271k & 80.4 & 90.1 & 72.9 & 40.8 & 26.7 & 18.1 \\
+        Propagation network & 83k & 77.4 & 89.7 & 70.7 & 42.9 & 27.4 & 4.1 \\
+        Feed-forward, 8 blocks & 797k & 78.5 & 89.5 & 71.5 & 40.6 & 21.2 & 22.9 \\
+        Feed-forward, 48 blocks & 147k & 77.0 & 89.0 & 65.6 & 38.3 & 13.2 & 31.3 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{Does the player need two modules?}
+The Tiny Recursive Model (TRM) \citep{jolicoeur2025trm} uses one shared module. It won 27.4\% of expert games versus 22.2\% for HRM, and lost only 8.0\% on a cell it judged safe versus 21.4\%. HRM led by 2.1 points on $9\times9$, and the other three boards were nearly level. Neither the expert difference ($p=0.001$ before correction) nor the $9\times9$ difference survived correction for multiple comparisons. A modified TRM that also reads the board when updating its answer won 26.7\% on expert. We therefore find no evidence that two separate modules help. TRM training was unstable at the shared learning rate, so its last four hours used a lower one (Appendix~\ref{app:training}).
+
+\paragraph{Does a spatial hierarchy help?}
+A grid with half as many rows and columns lets each convolution span more of the board. Against controls with the same connections at full resolution, multi-scale HRM gained 2.8 to 4.9 points on the first three boards and 0.2 on expert. Multi-scale TRM lost 5.9 points on expert. Coarser grids also allowed more updates.
+
+\paragraph{Does repeating a computation help?}
+The propagation network repeats one block 10 to 30 times in training and 30 times per pass in play. It won 27.4\% of expert games versus 21.2\% for eight independent blocks and 13.2\% for 48. The deepest control completed far fewer updates. TRM, propagation, full-gradient HRM and the single-resolution TRM control each beat the eight-block baseline after correction. Standard HRM did not.
+
+\paragraph{Can earlier updates learn from later mistakes?}
+Letting gradients reach both low-level updates in the last cycle raised HRM's expert win rate from 22.2\% to 27.1\%. Only the 3.2-point decline on $9\times9$ survived correction among these two changes.
+
+\clearpage
+\section{Where do the players lose games?}
+
+The strongest six-hour models still lost nearly three in four expert games. We separated losses on cells the player trusted from losses on recognized guesses.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.86\textwidth]{figures/expert_outcomes.pdf}
+    \caption{
+        How expert games end for each architecture in
+        Table~\ref{tab:architectures}.
+    }
+    \label{fig:outcomes}
+\end{figure}
+
+Guesses accounted for 63\% to 94\% of expert losses. The propagation network lost only 4.1\% of all expert games on a cell it judged safe, compared with 22.9\% for the eight-block feed-forward network. A cautious player can also label more moves as guesses, so these counts alone cannot establish which player makes better deductions.
+
+\subsection{Can we improve play without retraining?}
+
+\paragraph{More passes before a click.}
+A longer chain of deductions might require more iterations. We doubled the number of passes without retraining. At both thresholds, four passes lowered the pooled win rate on all three boards in Table~\ref{tab:passes}. The networks had learned to make a decision after two passes, so this test leaves open whether training with variable depth would help.
+
+\begin{table}[H]
+\centering\small
+\caption{Win rates (\%) pooled over the eight recursive models. A lower threshold means the player needs more confidence before opening several cells together.}
+\label{tab:passes}
+\begin{tabular}{lrrrr}
+\toprule
+Risk threshold & Passes & $16\times16$ & $15\times13$ & Expert \\
+\midrule
+0.2\% & 2 & 71.2 & 41.2 & 24.4 \\
+0.2\% & 4 & 69.8 & 40.4 & 22.8 \\
+0.05\% & 2 & 72.1 & 42.3 & 26.3 \\
+0.05\% & 4 & 71.6 & 40.5 & 24.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Require more confidence before opening a group of cells.}
+The stricter threshold looked promising in Table~\ref{tab:passes}. We checked a separate HRM trained for 100,000 updates on varied shapes across 480 development games. Among 26,187 selected cells below the 0.2\% threshold, the model predicted a mean risk of 0.049\%. It hit 85 mines, an observed risk of 0.325\%, about 6.7 times the prediction. This measures calibration only on cells the player selected.
+
+On another 480 games, lowering the threshold from 0.2\% to 0.05\% reduced losses on confident moves from 80 to 52. Losses on guesses rose from 251 to 277. The net gain was two wins, from 149 to 151 (paired difference $+0.42$ points, 95\% interval $-1.21$ to $+2.07$). Mean time rose from 167 to 286 ms per game. We retained the original threshold.
+
+\paragraph{Let clue rules open every provably safe cell first.}
+A stricter threshold only trades one kind of loss for the other. Simple rules can remove some losses entirely, because a cell the clues prove safe carries no risk. Our baseline for this test applied these rules only when the HRM was about to guess, and opened a single cell. The new player applies them before every HRM decision and opens every cell they prove safe. It uses the same varied-board HRM and the same rules (Appendix~\ref{app:guess}).
+
+On 480 development games, wins rose from 144 to 172. We repeated the comparison on 2,400 new games. Wins rose from 737 to 881, or from 30.7\% to 36.7\% (paired difference $+6.0$ points, 95\% interval 4.9 to 7.2). The change rescued 163 losses and cost 19 wins. Losses on cells the network trusted fell from 478 to 175, while losses on guesses rose from 1,185 to 1,344 because more games survived long enough to need them. Mean time fell from 153 to 89 ms per game, since the network made fewer decisions. The CSP solver won 39.0\% of the same games. This player relies on hand-written rules, so its score does not measure what the network learned. It shows how much the network loses by missing deductions that simple rules can make.
+
+\paragraph{Were the remaining losses bad luck?}
+We replayed this player on another 480 games. It lost 306, of which 268 ended on a guess. For each fatal guess we computed exact mine probabilities from the visible clues. In 139 cases the player had already chosen a cell with the lowest possible risk. In 106 cases a less risky cell was available, and the chosen cell was riskier by 13.0 points on average (median 9.1). In 13 cases some cell was provably safe but needed a longer deduction than our rules make. The other 10 positions were too large to solve. These positions all ended in a loss, which favors risky clicks, so they overstate how often the player guesses badly. In a separate sample of 61 guesses with no provably safe cell, drawn from wins and losses of the HRM alone, it chose a lowest-risk cell 48 times.
+
+Correcting the odds did not win more games. On 480 other games we let the earlier player, which used clue rules only before a guess, replace its guess with the cell of lowest exact risk. This changed 362 clicks. Five losses became wins and five wins became losses, leaving both players at 143 wins (95\% interval for the difference $-1.3$ to $+1.3$ points).
+
+\subsection{Can exact labels teach the network to guess better?}
+
+The HRM learns only from where the mines were. We tried adding training targets computed from the visible clues, starting from the same varied-board HRM and training for 400 more updates. A control received the same extra updates without the new targets. Table~\ref{tab:labels} shows no clear gain from either kind of target.
+
+\begin{table}[H]
+\centering\small
+\caption{Wins on 240 development games after 400 extra updates. Each row used its own set of games, so compare only within a row. Intervals are for the difference in win rate, in points.}
+\label{tab:labels}
+\begin{tabular}{lrrr}
+\toprule
+Added training target & Control & With target & 95\% interval \\
+\midrule
+Cells the clues prove safe & 70 & 68 & $-3.7$ to $+1.7$ \\
+Exact mine probabilities & 98 & 100 & $0.0$ to $+2.1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+These were short pilots. The second saw only 31 positions that qualified for probability labels. On 245 fatal guesses from the replay above, it chose a lowest-risk cell 151 times and its control did so 152 times. Longer training with more of these positions could still help.
+
+\subsection{Can simulated games guide a guess?}
+
+A stricter threshold changed which moves the player called guesses but barely changed how often it won. Could it choose better guesses by simulating what each click reveals? A higher-risk click might open a large region and avoid later guesses. To test this, we used Monte Carlo Tree Search (MCTS) \citep{browne2012mcts} with the same varied-board HRM as the threshold study. Search compares the HRM's choice with up to three alternatives on sampled layouts consistent with the clues. It rewards survival and progress over four clicks and takes the move with the highest average reward.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.77\textwidth]{figures/mcts_win_rate_and_runtime.png}
+    \caption{Win rate and average evaluation time per game. Each group uses the same boards for all players. Numbers in parentheses after MCTS give simulations per guess.}
+    \label{fig:search-cost}
+\end{figure}
+
+On 96 boards, 12 simulations raised the win count from 26 to 28. With 40 simulations the player won 27 games and took more than twice as long as the HRM alone (Figure~\ref{fig:search-cost}).
+
+To isolate search from simple deductions, we gave both players a rule that opens provably safe cells before guessing. On 240 boards, this rule alone won 72 games and the combination won 70. Adding search changed 462 clicks but only six game outcomes. Two losses became wins and four wins became losses. Search cost time in both tests. Its effect on winning remains uncertain (Appendix~\ref{app:guess}). This raised a narrower question. When two moves are equally risky, can we identify the more useful clue?
+
+\paragraph{Break ties by counting newly safe cells.}
+In all six games where tree search changed the outcome, its first override had the same exact mine risk as the original click. We therefore compared only alternatives with identical risk after clue deduction. For each candidate we simulated a reveal on up to 12 shared compatible layouts and counted other cells opened automatically or proved safe by the new clue. A mine scored zero. With sampled layouts, we switched only if the average gain exceeded two paired standard errors. If enumeration exceeded its budget, we kept the HRM's choice.
+
+On 240 development games this rule raised wins from 69 to 72. We repeated the comparison on 2,400 new games. It changed 704 clicks, rescued 24 losses and cost 17 wins. The win rate rose from 28.96\% to 29.25\% (difference $+0.29$ points, 95\% interval $-0.20$ to $+0.78$), while average time rose from 169 to 190 ms. Counting immediately useful cells gave no clear gain. We next asked whether a player should sometimes accept a higher risk for a better chance of finishing the game.
+
+\clearpage
+\section{How much do better odds and better guesses each help?}
+\label{sec:value-results}
+
+Even a player with exact probabilities needed to guess on all but 236 of 16,000 expert boards. Consider two cells that each carry a 10\% risk. One might reveal a clue that guarantees a safe next click. The other might leave the player facing another guess. A player that minimizes only the immediate risk has no reason to prefer either cell.
+
+We tested every method in Figure~\ref{fig:value} on the \emph{same 4,000 expert boards}. HRM-Medium won 35.4\% here. Its 31.5\% in Section~\ref{sec:standard} came from a different sample with the same weights. We measure every change in Figure~\ref{fig:value} against the 35.4\% result.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics{figures/guessing_results.pdf}
+    \caption{
+        Change in expert win rate relative to HRM-Medium alone, on the same
+        4,000 boards. Bars show paired 95\% intervals. All five methods shown
+        use an exact solver.
+    }
+    \label{fig:value}
+\end{figure}
+
+\paragraph{First, give the player exact odds.}
+An exact solver opens all provably safe cells. When none remain, it chooses a cell with the lowest mine probability. This player won 36.9\%, a gain of 1.5 points over HRM-Medium (95\% interval $-0.3$ to $+3.3$). This comparison measures how much the solver helps this playing strategy. It cannot tell us how accurate every HRM prediction is.
+
+\paragraph{Next, change how the player guesses.}
+We kept the solver and tried two ways to value the clue a click might reveal. The outcome network favored hard-to-predict clues but chose a riskier cell only 0.2\% of the time. Its win rate barely changed. The value network considered each possible clue and estimated the chance of winning from the resulting board. Averaging those chances by how likely each clue was gave a win rate of 39.8\%, up 4.5 points over HRM-Medium (paired 95\% interval 2.7 to 6.2). Differences use unrounded rates.
+
+\paragraph{Does the network need the HRM?}
+We repeated the lookahead with a small network that reads only ten numbers from the solver. It also won 39.8\%. We compared both versions on 8,960 games, including the original 4,000. Across that larger sample the HRM version led by just 0.2 points (95\% interval $-0.8$ to $+1.2$). It beat the exact lowest-risk player by 3.5 points (2.3 to 4.7).
+
+\paragraph{A simpler rule won the most games.}
+For each possible clue, the solver finds the safest next click. It then chooses the first click with the highest overall chance of surviving both moves. This rule won 41.1\% of the 4,000 games. Across 8,960 games it led the HRM value network by 1.2 points (paired 95\% interval 0.2 to 2.1). Looking one move beyond immediate safety helped even without a learned model. Section~\ref{sec:scores} gives the scoring rules.
+
+\clearpage
+\subsection{What should a guess optimize?}\label{sec:scores}
+
+We chose three scoring rules to separate information, eventual victory and immediate survival. All use the same exact solver to reveal safe cells and compute risks. Training and evaluation use distinct boards.
+
+We shortlist up to eight low-risk cells. The two HRM-based networks read the HRM's final high-level state $z_H$ together with the solver's mine probabilities. The HRM stays frozen and reads each such position from its initial states, without memory of earlier moves.
+
+\paragraph{Outcome network.} The first network (0.37M parameters) predicts what every covered cell hides: a mine or a number from 0 to 8. The agent opens the cell $c$ that maximizes
+\begin{equation}
+  \log P(c \mbox{ is safe}) + \lambda \, \mathrm{Ent}(N_c),
+\end{equation}
+where $\mathrm{Ent}(N_c)$ is the entropy of the predicted number. We use uncertainty about the clue as a proxy for information. A surprising clue may still leave the next move uncertain. We chose $\lambda = 0.01$ from $\{0.01, 0.03, 0.1, 0.3\}$ on separate validation boards.
+
+\paragraph{Value network with one-step lookahead.} To reward clues that help finish a game, the second network (0.31M parameters) estimates $V(s)$, the probability of winning from position $s$ if every later guess takes the lowest-risk cell. It also reads ten summary numbers from the solver, such as the number of mines left. We train it on 406,751 positions from 31,075 simulated expert games, each labeled with how its game ended. On held-out games it ranks a won position above a lost one 70\% of the time. To guess, the agent goes through every number $n$ that a cell $c$ could show (Figure~\ref{fig:lookahead}) and picks
+\begin{equation}
+  \arg\max_{c} \; \sum_{n=0}^{8} P(c \mbox{ is safe and shows } n) \; V(s_{c,n}),
+\end{equation}
+where $s_{c,n}$ is the position after that outcome. The outcome probabilities come from the solver. This is one step of policy improvement over the lowest-risk rule \citep{sutton2018rl}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/one_step_lookahead.pdf}
+    \caption{
+        One guess with the value network and one-step lookahead. Top: for
+        every number $n$ that a cell $c$ can show, the value network
+        scores the resulting position, and hitting a mine counts as zero.
+        Each score is weighted by the exact probability of that outcome.
+        Bottom: the value network reads the HRM's final high-level state
+        $z_H$ and the exact solver's numbers for the position.
+    }
+    \label{fig:lookahead}
+\end{figure}
+
+\paragraph{Two-click survival.} Replace $V(s_{c,n})$ in the sum above with the probability that the safest next click in $s_{c,n}$ survives. The solver supplies both probabilities. A mine on the first click contributes zero, just as it does for the learned value function.
+
+\clearpage
+\section{Does the player adapt to unfamiliar boards?}
+
+The clues obey the same rules on a rectangle and a ring. A cell on the inside edge of a ring can have neighbors missing in patterns the HRM never saw during training. We marked which cells exist and tested HRM-Medium without further training. The classical CSP solver played the same games.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/board_shapes.pdf}
+    \caption{
+        Example board layouts from the held-out test set. HRM-Medium
+        trained only on rectangles. Carved boards appear in none of the
+        benchmark's training or validation boards.
+    }
+    \label{fig:shapes}
+\end{figure}
+
+On 2,400 validation games across 120 layouts, HRM-Medium won 23.8\% (95\% interval 18.6--28.8) and the CSP solver won 45.5\% (39.2--52.1). We fixed the settings before running the held-out test once. The test includes 24,000 games in 18 groups. In Figure~\ref{fig:generalization}, \emph{familiar} refers to the benchmark's reference range. It includes shapes such as rings that were new to the HRM.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics{figures/generalization_results.pdf}
+    \caption{
+        Win rates on the held-out test set, with 95\% intervals from
+        resampling whole board layouts. The middle rows change one property of
+        the familiar boards at a time. Each of these rows covers 2,400 games.
+        The last row covers all 24,000 and also includes boards that change
+        several properties at once.
+    }
+    \label{fig:generalization}
+\end{figure}
+
+Overall, the HRM won 9.4\% of test games and the CSP solver won 22.4\%. The widest gap appeared on randomly carved boards. The HRM won 2.4\% and the solver won 25.8\%. Sizes between familiar dimensions changed little. Larger boards and higher densities hurt both players. At the highest densities, even the solver rarely won. The 19--21\% density group overlaps the HRM's training data, so it cannot establish how the model handles a completely new density.
+
+\clearpage
+\subsection{Does the value network still help on irregular boards?}
+
+The value network learned from rectangular expert games. To test whether its decisions transfer, we froze it and changed only the boards. In this separate validation experiment, all three strategies in Table~\ref{tab:transfer} used the same exact solver. This holds mine inference fixed across rows.
+
+\begin{table}[H]
+\centering\small
+\caption{Solver-assisted play on 2,400 validation games. Differences compare the HRM value network with each alternative, in percentage points. Intervals resample the 120 layouts.}
+\label{tab:transfer}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Guessing strategy & Win rate & Value network advantage (95\% interval)\\
+\midrule
+Lowest mine risk & 46.5\% & $+2.8$ ($+0.9$ to $+4.8$)\\
+Two-click survival & 48.5\% & $+0.8$ ($-0.5$ to $+2.2$)\\
+HRM value network & 49.3\% & ---\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The value network improved on the lowest-risk rule. Its small lead over two-click survival remains uncertain. The standalone HRM won 23.8\% on these boards, but giving it a solver changes both deduction and guessing. Only the comparisons within the table isolate the guessing strategy. These validation results are separate from the 24,000-game held-out test.
+
+\section{What did the network learn?}
+
+\subsection{Predicting risk and choosing a move}
+
+Accuracy matters most where an error changes a click. A player could assign the wrong probability to many dangerous cells and still win if it consistently identifies the safe ones. Conversely, a single overconfident prediction can end an otherwise perfect game. The modest change from 35.4\% to 36.9\% therefore tells us about the value of exact probabilities for a player that always takes the lowest risk. To measure inference directly, we would compare predicted and exact probabilities on the same positions, especially near the 0.2\% threshold.
+
+On expert boards, the value network passed over the safest cell in 22\% of its guesses and averaged 4.4 guesses per game, compared with 5.7 for the lowest-risk player. The two-click rule captures part of this tradeoff with no training at all.
+
+\subsection{Limitations and next experiments}
+
+With one completed run per design, the architecture ranking could change with another seed. The tree search pilot used a different player, different boards and approximate samples of mine layouts. We cannot rank it against exact lookahead from these experiments. A direct test would give both methods the same positions and the same time budget.
+
+Training on several shapes and reserving a new shape for testing could tell us whether the failure on carved boards reflects limited exposure or a limitation of the architecture.
+
+\section{Conclusion}
+
+On standard boards, a network trained to predict mines came within three percentage points of our classical solver. Four recursive designs beat the eight-block baseline on expert boards, and a single shared module did at least as well there as HRM's two. The largest gain without a solver's probabilities came from clue rules that open every provably safe cell before the network decides. On 4,000 shared expert boards, exact probabilities with the lowest-risk rule won 36.9\%, learned lookahead won 39.8\%, and two-click survival won 41.1\%. The gap on carved boards shows how much the result depends on where we test the player.
+
+The two moves in Figure~\ref{fig:example_game} suggest different training goals. Learning which cells are safe gets the player through the first move. For the second, the player also needs to anticipate what it can do after a guess. A useful next experiment would train the network to choose between equally risky clicks using eventual wins as feedback, then test that skill on new shapes without a solver.
+
+\clearpage
+\appendix
+\section{Training and model comparisons}\label{app:training}
+
+\subsection{Where the training examples come from}
 Training data are generated dynamically with a GPU-accelerated
 Minesweeper simulator that maintains hundreds of independent games
 in parallel, eliminating the need for a fixed dataset and providing
@@ -225,8 +510,7 @@ configuration as a supervision target, so the model learns to
 predict hidden mine locations from partially observed boards without
 requiring input from a classical solver.
 
-\subsection{Training Procedure}
-
+\subsection{How we update the weights}
 For every covered cell $i$, the model predicts a mine probability $p_i$ and the simulator supplies the true label $m_i \in \{0,1\}$. We minimize the weighted binary cross-entropy
 \begin{equation}
   \mathcal{L} = \frac{\sum_{i \in \mathcal{C}} w_i \, \mathrm{BCE}(p_i, m_i)}{\sum_{i \in \mathcal{C}} w_i},
@@ -241,188 +525,50 @@ We use AdamW \citep{loshchilov2019adamw} with $\beta = (0.9, 0.95)$, weight deca
 \paragraph{Schedule.}
 Both models first trained for five hours on an NVIDIA T4, with peak learning rates of $6 \times 10^{-4}$ (Medium, 195,750 updates) and $3 \times 10^{-4}$ (Large, 72,094 updates). We then continued both on an RTX 4090 with lower learning rates, for a total of about 19 hours each. For HRM-Medium the last 12 hours gave no measurable improvement, so we report its weights after 7.3 hours and 776,004 updates. For HRM-Large we report the weights after 19.2 hours and 1,327,898 updates.
 
-\subsection{Monte Carlo Tree Search}
+\clearpage
+\subsection{The six-hour comparison}
+All runs used the same training data generator, optimizer and random seed. The propagation network diverged at $6\times10^{-4}$, so we lowered its learning rate to $2\times10^{-4}$. The standard TRM became unstable three times at $6\times10^{-4}$. The TRM we report trained for two hours at that rate and then resumed from its saved state for four hours at $2\times10^{-4}$, so its schedule differs from the other designs. Table~\ref{tab:architectures} covers all ten designs.
 
+Each model played independently sampled games. We used Wilson 95\% intervals for individual win rates and two-proportion $z$-tests for 14 model pairs on five boards. The pairs compare HRM with its full-gradient and multi-scale versions, the multi-scale control, the TRM control, TRM and the propagation network, each multi-scale model with its control, and the eight-block feed-forward network with HRM, full-gradient HRM, TRM, the TRM control, the propagation network and the 48-block network. We report differences as significant when they survived Holm's correction across the 70 tests at $p<0.05$. The full-gradient HRM's 4.9-point expert gain over the standard HRM did not survive correction. Its 3.2-point loss on $9\times9$ did. These tests capture variation across games. Repeated training runs would be needed to measure variation across seeds.
+
+\begin{itemize}
+    \item \textbf{HRM, full gradient:} the same HRM, but with gradients through its whole last cycle instead of only the last $f_L$ and $f_H$ updates.
+    \item \textbf{TRM:} one shared network that refines a latent state three times and then updates its answer, twice per pass, with gradients through the last round.
+    \item \textbf{Multi-scale HRM and TRM:} part of the hidden state is kept on a grid half as fine. Each has a control with the same wiring at full resolution.
+    \item \textbf{Propagation network:} a single block applied 30 times per pass, and a random 10 to 30 times during training.
+    \item \textbf{Feed-forward networks:} no repeated layers and no memory between moves. The 8-block version has the same number of parameters as HRM-Medium. The 48-block version matches its depth of computation and has 33.7M parameters.
+\end{itemize}
+
+\subsection{How we compared guessing strategies}
+
+Players followed the same fixed order of test boards. The standalone HRM played 4,000 boards, the value network played 8,960 and the exact lowest-risk player played 16,000. We paired outcomes by board over the shared prefix for each comparison.
+
+\paragraph{Which comparisons are paired?}
+For two players on the same games, we subtract their win indicators on each board. A rescued loss contributes $+1$, a lost win contributes $-1$ and unchanged outcomes contribute zero. We report the mean difference in percentage points. For the 4,000-board expert comparison, the 95\% interval uses the standard error of these paired differences. In the varied-board experiments, we resample entire layouts to keep games with the same geometry together.
+
+\paragraph{Why include a solver-only control?}
+The value network sees both HRM features and ten solver summaries. We trained a second value network on the summaries alone and used it in the same one-step search. This comparison tests whether the HRM adds information beyond those summaries. The two-click rule removes the learned estimate entirely and tests whether a shorter objective is enough.
+
+\paragraph{Benchmark scope.}
+The solver-assisted transfer experiment uses the validation layouts as a separate diagnostic. Solver steps have a 60-second limit and timeouts count as games not won. The held-out comparison in Figure~\ref{fig:generalization} evaluates the standalone HRM and CSP solver.
+
+\paragraph{Exact risk and added labels.}
+These experiments all used the varied-board HRM and development games, never the test set. The exact probabilities count every mine layout consistent with the visible clues and the total mine count. When a position needed too many layouts, the player kept the HRM's choice. This happened in 195 of 1,400 guesses. The label pilots used a learning rate of $10^{-5}$ and a batch size of 8. The loss on provably safe cells had weight 0.15 and the loss on exact probabilities had weight 0.5. Neither target used the hidden mine layout. The other HRMs in this report trained without them.
+
+\clearpage
+\section{How the players evaluate guesses}\label{app:guess}
+\subsection{Simulating future clicks}
 Forced guesses are where planning could help most, so we add Monte Carlo Tree Search (MCTS) \citep{browne2012mcts} only at these moves and leave the HRM unchanged. The search considers the HRM's own choice and up to three alternatives. As in earlier work on planning with hidden information \citep{silver2010pomcp}, each simulation starts by sampling a hidden state, here a mine layout consistent with the visible clues and the total mine count. We sample by randomized backtracking with a bounded budget, so the layouts only approximate the true distribution.
 
 The tree branches on what each click reveals and selects actions with an upper confidence bound. A simulation makes at most four clicks. After it adds a new position to the tree, it orders further clicks by the HRM's probabilities, which are computed once at the root. The reward is 0 for hitting a mine, 1 for a win, and $0.5 + 0.5f$ for surviving, where $f$ is the share of the remaining safe cells that the simulation revealed. The agent plays the click with the highest mean reward. If the search cannot try every candidate at least twice, it keeps the HRM's choice.
 
-In a second variant, simple clue rules run before the search. If they prove a cell safe, the agent opens it, and otherwise it searches.
+In the deduction variant we propagate mine counts and subtract overlapping constraints before search. For example, if $a+b=1$ and $a+b+c=1$ for binary mine indicators, subtraction gives $c=0$. Opening $c$ avoids a guess. Search runs only if these rules cannot identify a safe cell.
 
-\subsection{Learned Guessing with Exact Probabilities}
-\label{sec:value}
+\paragraph{Paired results.} Figure~\ref{fig:mcts} shows the individual win rates. We measured elapsed time for each batch of games and report the average per game. In the 96-board pilot, 12 simulations rescued three losses and cost one win. With 40 simulations, four losses became wins and three wins became losses. Clue deduction alone won 29 games.
 
-The standalone agent always guesses the cell with the lowest predicted risk. That is not always the best guess, because two cells with the same risk can differ in how much they reveal and in how many guesses they leave for later. To measure what better guessing is worth, we keep the trained HRM-Medium frozen and change only how a cell is chosen when no cell is certainly safe.
+On the 240 development boards, deduction won 72 games and deduction with 12 simulations won 70. Search ran on 618 of 1,704 guess decisions and changed 462 clicks. The difference was $-0.83$ percentage points (paired 95\% interval $-2.94$ to $+1.23$, resampling board layouts). We kept the test set separate.
 
-In this experiment, an exact solver opens every provably safe cell and supplies the exact mine probabilities of the others. We use the solver as a measuring tool: it removes all inference errors, so the remaining differences between methods come from guessing alone. Because our standalone models use no solver, we report these results separately.
-
-When a guess is needed, one of two small networks chooses among at most eight low-risk cells. Both read the HRM's final high-level state $z_H$ together with the solver's mine probabilities. The HRM reads each such position from its initial states, without memory of earlier moves.
-
-\paragraph{Outcome network.} The first network (0.37M parameters) predicts what every covered cell hides: a mine or a number from 0 to 8. The agent opens the cell $c$ that maximizes
-\begin{equation}
-  \log P(c \mbox{ is safe}) + \lambda \, \mathrm{Ent}(N_c),
-\end{equation}
-where $\mathrm{Ent}(N_c)$ is the entropy of the predicted number. The bonus favors cells whose number is hard to predict and therefore tells us more. We chose $\lambda = 0.01$ from $\{0.01, 0.03, 0.1, 0.3\}$ on separate validation boards.
-
-\paragraph{Value network with one-step lookahead.} The second network (0.31M parameters) estimates $V(s)$, the probability of winning from position $s$ if every later guess takes the lowest-risk cell. It also reads ten summary numbers from the solver, such as the number of mines left. We train it on 406,751 positions from 31,075 simulated expert games, each labeled with how its game ended. On held-out games it ranks a won position above a lost one 70\% of the time. To guess, the agent goes through every number $n$ that a cell $c$ could show (Figure~\ref{fig:lookahead}) and picks
-\begin{equation}
-  \arg\max_{c} \; \sum_{n=0}^{8} P(c \mbox{ is safe and shows } n) \; V(s_{c,n}),
-\end{equation}
-where $s_{c,n}$ is the position after that outcome. The outcome probabilities come from the solver. This is one step of policy improvement over the lowest-risk rule \citep{sutton2018rl}.
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{figures/one_step_lookahead.pdf}
-    \caption{
-        One guess with the value network and one-step lookahead. Top: for
-        every number $n$ that a cell $c$ can show, the value network
-        scores the resulting position, and hitting a mine counts as zero.
-        Each score is weighted by the exact probability of that outcome.
-        Bottom: the value network reads the HRM's final high-level state
-        $z_H$ and the exact solver's numbers for the position.
-    }
-    \label{fig:lookahead}
-\end{figure}
-
-\section{Experiments}
-
-\subsection{Experimental Setup}
-
-\paragraph{Standalone models.}
-We evaluate HRM-Medium and HRM-Large on 3,000 beginner ($9 \times 9$), 2,000 intermediate ($16 \times 16$), and 1,500 expert ($30 \times 16$) games. The first click is the top-left corner and is never a mine. As a classical reference under the same rules, we reran the constraint satisfaction solver of \citet{studholme2001minesweeper} on 2,000 games per board.
-
-\paragraph{Architecture comparison.}
-We train each architecture from scratch for six hours on one NVIDIA RTX A4500 with the same data, optimizer, and random seed. The learning rate is $6 \times 10^{-4}$, with two exceptions. The propagation network diverged at that rate, so we retrained it at $2 \times 10^{-4}$. The standard TRM broke down in all three attempts at $6 \times 10^{-4}$. \todo{TO FILL: the reported TRM trained for 2 hours at $6 \times 10^{-4}$ and was then resumed at $2 \times 10^{-4}$ for 4 hours. Confirm when the run finishes.}
-
-\paragraph{Search.}
-The tree search experiments use a separate HRM trained for 100,000 updates on boards of varied shape, evaluated on a development set of such boards. The value and outcome networks are evaluated on 4,000 expert boards, with every method playing the same boards.
-
-\paragraph{Generalization.}
-We test HRM-Medium without further training on a fixed benchmark of rectangular and irregular boards, including connected blobs, ellipses, crosses, L-shapes, and rings. The CSP solver plays the same games.
-
-\subsection{Evaluation Metrics}
-
-Our main metric is the win rate, the share of games in which every safe cell is revealed. Intervals are 95\% confidence intervals. We also record how games are lost: on a forced guess, or on a cell the model judged safe. For the architecture comparison we use two-proportion $z$-tests with Holm's correction over 60 comparisons (12 pairs of models on five boards) and call a difference significant only if it survives the correction at $p < 0.05$. These tests cover the luck of the boards, not the variation between training runs.
-
-\section{Results}
-
-\subsection{Main Results}
-
-\subsubsection{Performance of Standalone HRM}
-
-Figure~\ref{fig:standalone_results} presents the performance of our
-standalone HRM configurations across the three standard Minesweeper
-difficulty levels, compared to previously reported results from
-classical and learning-based solvers. HRM-Medium achieves win rates
-of 89.9\%, 76.8\%, and 31.5\% on beginner, intermediate, and
-expert-level boards. This is within 1.5 percentage points of
-the published CSP results across all three levels. Against our own rerun of a CSP solver under identical rules (91.5\%, 76.3\%, and 34.4\%), HRM-Medium is level on intermediate boards and trails by 1.6 points on beginner and 2.9 points on expert boards. These results demonstrate
-that a small neural network can achieve gameplay performance comparable 
-to a classical constraint satisfaction solver without programmed constraint satisfaction rules. Both HRM configurations also outperform the previously published learning-based
-approaches in our comparison across all difficulty levels. Relative
-to the CNN agent in \citet{sajjad2022minesweeper},
-HRM-Medium improves win rates by 1.5, 8.0, and 10.0 percentage
-points, corresponding to a 46.5\% relative improvement on expert
-boards, and it substantially outperforms the multi-armed bandit
-approach in \citet{lordeiro2021minesweeper}. However, our HRM-Medium still falls behind the reported PSEQ and PAFG results by 8.6 and 8.2 percentage points on expert boards,
-which motivates adding planning mechanisms such as Monte Carlo Tree Search.
-
-\paragraph{Effects of model capacity.}
-
-Despite containing approximately four times as many parameters,
-HRM-Large does not outperform HRM-Medium. After about 19 hours of training it remains 0.7, 1.8, and 1.4 percentage points behind on beginner, intermediate,
-and expert boards, differences that are within the evaluation noise. HRM-Medium also achieves higher win rates earlier
-in training, particularly on more difficult configurations
-(Figure~\ref{fig:training_curves}). These observations suggest that
-increased capacity and computational cost do not directly translate
-into improved performance under our training conditions. The comparison is not fully controlled, because HRM-Medium also trained partly on its own games. Figure~\ref{fig:training_curves} shows
-model performance across each of the board difficulties over the training process. The expert win rate of HRM-Large
-drops after training resumes from a saved checkpoint and recovers fully only near the end, when the learning rate is lowered. HRM-Medium levels off at about 30\% on expert boards.
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{figures/standalone_results.pdf}
-    \caption{
-        Win rates (\%) of classical and learning-based Minesweeper solvers
-        on the three standard difficulty levels. Published results are from
-        \citet{tu2017minesweeper} (PSEQ), \citet{liu2022minesweeper} (PAFG),
-        \citet{becerra2015minesweeper} (CSP),
-        \citet{lordeiro2021minesweeper} (multi-armed bandit), and
-        \citet{sajjad2022minesweeper} (CNN). Our rerun uses the CSP solver of
-        \citet{studholme2001minesweeper}. Beginner board dimensions differ
-        between some previously published approaches.
-    }
-    \label{fig:standalone_results}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{figures/training_curves.pdf}
-    \caption{
-        Win rate throughout training for HRM-Medium
-        (5.7M parameters) and HRM-Large (22.6M parameters)
-        across beginner, intermediate, and expert board
-        configurations. Performance is shown as a function
-        of elapsed training time (top) and the number of
-        optimization steps (bottom). Dashed horizontal
-        lines indicate our rerun of the classical CSP solver. The
-        beginner axis starts at 70\%, and the legends give the win
-        rates from Figure~\ref{fig:standalone_results}. The last
-        point of each curve is the final evaluation of the weights we
-        report, which for HRM-Medium are those from 7.3 hours. During
-        the first five hours the points use the current weights, and
-        after that their moving average.
-    }
-    \label{fig:training_curves}
-\end{figure}
-
-
-\subsubsection{Which Parts of the Architecture Matter?}
-
-Table~\ref{tab:architectures} compares the architectures after six hours of training each. These models trained for less time, and on a slower GPU, than HRM-Medium in Figure~\ref{fig:standalone_results}, so the two sets of results should not be compared directly.
-
-\begin{table}[H]
-    \centering
-    \small
-    \setlength{\tabcolsep}{4pt}
-    \caption{
-        Win rates (\%) after six hours of training from scratch.
-        ``Unsafe'' is the share of expert games lost on a cell the
-        model judged safe. The 95\% intervals are at most $\pm 1.6$
-        points on the first two boards and $\pm 2.3$ on the others.
-    }
-    \label{tab:architectures}
-    \begin{tabular}{lrrrrrrr}
-        \toprule
-        & & \multicolumn{5}{c}{Win rate} & \\
-        \cmidrule(lr){3-7}
-        Model & Updates & $8 \times 8$ & $9 \times 9$ & $16 \times 16$ & $15 \times 13$ & Expert & Unsafe \\
-        \midrule
-        HRM & 491k & 76.9 & 90.4 & 71.1 & 40.9 & 22.2 & 21.4 \\
-        HRM, full gradient & 418k & 75.0 & 87.2 & 70.2 & 40.5 & 27.1 & 14.4 \\
-        HRM, multi-scale & 632k & 79.8 & 91.4 & 72.9 & 42.6 & 21.9 & 25.5 \\
-        HRM, multi-scale control & 487k & 76.1 & 88.6 & 68.0 & 42.0 & 21.7 & 28.9 \\
-        TRM & \todo{--} & \todo{--} & \todo{--} & \todo{--} & \todo{--} & \todo{--} & \todo{--} \\
-        TRM, multi-scale & 516k & 79.6 & 90.8 & 72.4 & 39.0 & 20.8 & 25.1 \\
-        TRM, multi-scale control & 271k & 80.4 & 90.1 & 72.9 & 40.8 & 26.7 & 18.1 \\
-        Propagation network & 83k & 77.4 & 89.7 & 70.7 & 42.9 & 27.4 & 4.1 \\
-        Feed-forward, 8 blocks & 797k & 78.5 & 89.5 & 71.5 & 40.6 & 21.2 & 22.9 \\
-        Feed-forward, 48 blocks & 147k & 77.0 & 89.0 & 65.6 & 38.3 & 13.2 & 31.3 \\
-        \bottomrule
-    \end{tabular}
-\end{table}
-
-\paragraph{Hierarchy.}
-We find no consistent benefit from hierarchy. \todo{TO FILL: HRM against TRM, once the TRM run finishes.} The multi-scale TRM control, a single-scale TRM that also sees the board when it updates its answer, wins more expert games than HRM (26.7\% against 22.2\%), but this difference does not survive the correction. Adding a coarser grid significantly helps HRM on $8 \times 8$, $9 \times 9$, and $16 \times 16$ boards, by 2.8 to 4.9 points. In TRM it gives no significant gain and significantly lowers the expert win rate, by 5.9 points.
-
-\paragraph{Recursion.}
-Recursion helps on expert boards, but only in some designs. The propagation network (27.4\%), the full-gradient HRM (27.1\%), and the multi-scale TRM control (26.7\%) all significantly beat the 8-block feed-forward network (21.2\%). The standard HRM does not. On the two intermediate boards, none of these four recursive models differs significantly from the feed-forward network. The 48-block network is significantly worse than the 8-block one on $16 \times 16$ and expert boards, but it completed far fewer updates and may be undertrained.
-
-\subsubsection{Performance with Monte Carlo Tree Search}
-
-Tree search gives no clear gain, and it costs time (Figure~\ref{fig:mcts}). On 96 development boards, HRM alone wins 26 games. Search with 12 simulations wins 28, turning three losses into wins and one win into a loss. Search with 40 simulations wins only 27, with four losses turned into wins and three wins into losses. The mean time per game rises from 119 ms without search to 169 ms and 247 ms. A simple rule that clicks a cell when the visible clues prove it safe wins 29.
-
-In a second test on 240 boards, we add search on top of this rule. Search ran at 618 guesses and changed the HRM's click at 462 of them, yet only six games ended differently: two losses became wins and four wins became losses. The win rate changes by $-0.8$ percentage points (paired 95\% interval $-2.9$ to $+1.2$), and the time per game rises from 216 ms to 239 ms. These samples are small and can only rule out large effects.
+\paragraph{Why did outcomes change?} We looked at the six games that ended differently. In all six, the first click that search changed had exactly the same mine risk as the click it replaced, and search had tried the new click only three or four times. We also replayed both clicks on shared mine layouts, for these six positions and 12 others where search changed a click but not the result. We reset the HRM memory at each position and followed both clicks with the same HRM and deduction policy. The original click won more layouts in four positions, the new click in three, and the other eleven were tied. With so few simulations and a reward that looks only four clicks ahead, this test says little about what deeper planning could achieve.
 
 \begin{figure}[H]
     \centering
@@ -435,110 +581,7 @@ In a second test on 240 boards, we add search on top of this rule. Search ran at
     \label{fig:mcts}
 \end{figure}
 
-We then looked at the six games that ended differently. In all six, the first click that search changed had exactly the same mine risk as the click it replaced, and search had tried the new click only three or four times. We also replayed both clicks on shared mine layouts, for these six positions and 12 others where search changed a click but not the result. The original click won more layouts in four positions, the new click in three, and the other eleven were tied. With so few simulations and a reward that looks only four clicks ahead, this test says little about what deeper planning could achieve.
-
-\subsubsection{Performance with Learned Guessing}
-\label{sec:value-results}
-
-Expert games almost always require guessing. Even with exact inference, only 236 of 16,000 random expert boards (1.5\%) can be finished without a guess, and a player that always takes the lowest risk guesses 5.7 times per game. We therefore ask what costs the standalone HRM more games: inferring mines, or choosing among uncertain cells. Figure~\ref{fig:value} changes one part at a time on the same 4,000 expert boards. HRM-Medium scores higher here than in Figure~\ref{fig:standalone_results} (31.5\%), on a different set of boards, so methods should only be compared within one figure.
-
-\begin{figure}[H]
-    \centering
-    \includegraphics{figures/guessing_results.pdf}
-    \caption{
-        Change in expert win rate relative to HRM-Medium alone, on the same
-        4,000 boards. Bars show paired 95\% intervals. All five methods shown
-        use an exact solver.
-    }
-    \label{fig:value}
-\end{figure}
-
-\paragraph{Inference.} Replacing the HRM's mine estimates with exact ones, while still guessing the lowest-risk cell, adds 1.5 points. This is not statistically significant, and the interval puts the possible gain at 3.3 points or less.
-
-\paragraph{Guessing.} Changing how guesses are chosen matters more. The value network with one-step lookahead wins 4.5 points more than HRM-Medium alone ($p < 0.001$, McNemar's test). On a larger set of 8,960 shared boards, it wins 3.5 points more than exact inference with lowest-risk guesses (95\% interval 2.3 to 4.7). It passes over the safest cell in 22\% of its guesses and needs fewer of them, 4.4 per game instead of 5.7. The outcome network does not help. Validation favored the smallest bonus we tried, so it left the safest cell in only 0.2\% of its guesses.
-
-\paragraph{What the HRM contributes.} This gain should not be credited to the HRM. The same lookahead with a small value network that reads only ten summary numbers from the solver, and never sees the HRM, wins just as often. The difference is 0.2 points (95\% interval $-0.8$ to $+1.2$ on the 8,960 boards). A rule with no learning, which maximizes the chance of surviving the next two clicks, wins 41.1\%. The gain therefore comes from looking ahead with exact probabilities, not from the HRM's internal representation.
-
-\subsubsection{What Improves the Model?}
-
-No single change helps on every board. Among the changes to training or architecture, the coarser grid gives HRM significant gains on three of the five boards, but not on expert boards. Passing gradients through the whole last cycle raises HRM's expert win rate from 22.2\% to 27.1\%, but this gain does not survive the correction, and the $9 \times 9$ win rate falls significantly, by 3.2 points.
-
-Among the changes at play time, only lookahead with an exact solver clearly helps, with or without the HRM, and Figure~\ref{fig:value} tests it on expert boards only. Tree search gives no clear gain. Extra computation does not help either: doubling the passes per move from two to four, without retraining, lowers the expert win rate from 24.0\% to 22.2\% when pooled over the seven recursive models trained for the full six hours. Those models were trained with two passes, so training with more could give a different result.
-
-\subsubsection{Guessing}
-
-Most expert losses come from forced guesses. In the architecture comparison, forced guesses cause 63\% to 94\% of each model's expert losses. A single guess is usually survived, 82\% to 89\% of the time, but models make about three to five per expert game, so the risk adds up. Figure~\ref{fig:example_game} shows both kinds of move in one game.
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=0.92\textwidth]{figures/example_game.pdf}
-    \caption{
-        Two moves by HRM-Medium in one $16 \times 16$ game, chosen as an
-        illustration. Orange outlines mark the cells it opens. (a) It
-        opens 14 cells, which are exactly the cells that the clues prove
-        safe. (b) Three moves later no covered cell is provably safe. It
-        picks the cell with the lowest predicted risk, 24.9\%, where exact
-        counting gives 25\%, and hits a mine.
-    }
-    \label{fig:example_game}
-\end{figure}
-
-The propagation network loses only 4.1\% of expert games on a cell it judged safe, against 22.9\% for the 8-block feed-forward network. Nearly all of its losses are forced guesses (Figure~\ref{fig:outcomes}). This suggests that repeating one block many times produces more reliable deductions. However, forced guesses are defined by the model's own confidence, so a more cautious model will also record more of them, and some may be avoidable.
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{figures/expert_outcomes.pdf}
-    \caption{
-        How expert games end for each architecture in
-        Table~\ref{tab:architectures}. \todo{TO FILL: add TRM once the run finishes.}
-    }
-    \label{fig:outcomes}
-\end{figure}
-
-Tree search targets exactly these moves but does not clearly improve them. Our samples are too small to tell whether search fails or its effect is only small. The solver-based results in Section~\ref{sec:value-results} suggest that a short lookahead over exact mine probabilities is a more promising way to choose guesses.
-
-\subsection{Generalization}
-
-HRM-Medium does much worse than the classical solver on boards unlike those it was trained on. On 2,400 validation games, covering 120 board layouts with sides of 5 to 40 cells and mine densities of 5\% to 27\%, it wins 23.8\% (95\% interval 18.6 to 28.8, resampling whole layouts). The CSP solver wins 45.5\% of the same games (39.2 to 52.1). On the standard boards the two are nearly level, so the network's skill appears to be partly tied to the kinds of boards it was trained on.
-
-A held-out test set of 24,000 games shows which changes hurt most (Figure~\ref{fig:generalization}). We fixed all settings in advance and ran it once. Here, ``familiar'' refers to the ranges used by the benchmark's own training and validation boards, which already include irregular shapes that HRM-Medium never saw (Figure~\ref{fig:shapes}). Overall, HRM-Medium wins 9.4\% of the test games and the CSP solver wins 22.4\%.
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{figures/board_shapes.pdf}
-    \caption{
-        Example board layouts from the held-out test set. HRM-Medium
-        trained only on rectangles. Carved boards appear in none of the
-        benchmark's training or validation boards.
-    }
-    \label{fig:shapes}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics{figures/generalization_results.pdf}
-    \caption{
-        Win rates on the held-out test set, with 95\% intervals from
-        resampling whole board layouts. The middle rows change one property of
-        the familiar boards at a time. Each of these rows covers 2,400 games.
-        The last row covers all 24,000 and also includes boards that change
-        several properties at once.
-    }
-    \label{fig:generalization}
-\end{figure}
-
-New shapes open the widest gap between the two methods. On randomly carved boards HRM-Medium wins only 2.4\% of games, while the CSP solver still wins 25.8\%. Sizes between the familiar ones make no measurable difference, and larger boards or higher mine densities lower the win rates of both methods. At the highest densities neither method wins more than a few games in a hundred. HRM-Medium trained only on rectangles, so training on boards of varied shape is a natural next step.
-
-\subsection{Limitations}
-
-Each model was trained only once, so part of the difference between HRM-Medium and HRM-Large, or between two architectures, may come from the random seed. Win rates measured during training often moved by ten points or more between checks, so differences of a few points could change with another random seed. Equal training time also did not mean equal updates, and two models needed a lower learning rate than the rest. The tree search experiments used a different HRM and small samples. The published results in Figure~\ref{fig:standalone_results} come from other implementations, whose rules can differ from ours. Finally, HRM-Medium trained on some boards with about 20.5\% mines, which falls inside a density range that the generalization benchmark holds out, so that density is not truly unseen.
-
-\section{Conclusion}
-
-We asked to what extent neural reasoning models can acquire constraint inference without programmed deduction rules. On standard boards, the answer is encouraging: a 5.7M-parameter HRM matches a classical constraint solver on intermediate boards, comes within three points of it on expert boards, and outperforms the earlier learning-based agents we compared with. Our architecture comparison suggests that hierarchy is not the reason. Recursion helped on expert boards in three designs, and a simple network that repeats one block was among the strongest.
-
-Two limits stand out. The network's skill does not carry over well to unfamiliar boards, where the classical solver wins far more often. In addition, most losses on expert boards come from forced guesses. Tree search did not clearly improve these guesses. Exact mine probabilities alone added only 1.5 points, while combining them with one step of lookahead added 4.5, with or without the HRM. The network has largely learned to infer mines on expert boards, but its training objective never asks which of two uncertain cells is the better guess. A natural next step is to train for that choice directly, so that the network can make it without a solver. Future work should also train on boards of varied shape and repeat the architecture comparison with several random seeds.
-
+\clearpage
 \bibliographystyle{plainnat}
 \bibliography{references}
 

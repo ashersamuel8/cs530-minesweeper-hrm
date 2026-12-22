@@ -1,4 +1,4 @@
-\begin{thebibliography}{14}
+\begin{thebibliography}{15}
 \providecommand{\natexlab}[1]{#1}
 \providecommand{\url}[1]{\texttt{#1}}
 \expandafter\ifx\csname urlstyle\endcsname\relax
@@ -42,6 +42,13 @@ Richard Kaye.
 \newblock \emph{The Mathematical Intelligencer}, 22\penalty0 (2):\penalty0
   9--15, 2000.
 \newblock \doi{10.1007/BF03025367}.
+
+\bibitem[Liu(2022)]{liu2022thesis}
+Chang Liu.
+\newblock \emph{Solving Puzzles and Its Entertaining Analysis in Informational
+  Progresses}.
+\newblock PhD thesis, Japan Advanced Institute of Science and Technology, 2022.
+\newblock URL \url{http://hdl.handle.net/10119/18136}.
 
 \bibitem[Liu et~al.(2022)Liu, Huang, Gao, Khalid, and Iida]{liu2022minesweeper}
 Chang Liu, Shunqi Huang, Naying Gao, Mohd Nor~Akmal Khalid, and Hiroyuki Iida.

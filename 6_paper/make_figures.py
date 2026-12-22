@@ -165,7 +165,7 @@ def bare(ax, keep=()):
 
 def standalone_results():
     # Published win rates, our rerun of the solver, and our final evaluation (results/08_4090_continue_19h/summary.csv)
-    groups = [('Classical solvers', GRAY, [('PSEQ', 81.8, 78.2, 40.1), ('PAFG', 87.9, 78.2, 39.7),
+    groups = [('Classical solvers', GRAY, [('PSEQ-D256', 81.8, 78.2, 40.1), ('PAFR', 87.9, 78.2, 39.7),
                                            ('CSP, published', 91.3, 75.9, 32.9), ('CSP, our rerun', 91.5, 76.3, 34.4)]),
               ('Earlier learning-based', ORANGE, [('Multi-armed bandit', 77.0, 57.9, 4.1), ('CNN', 88.4, 68.8, 21.5)]),
               ('Ours', BLUE, [('HRM-Medium (5.7M)', 89.9, 76.8, 31.5), ('HRM-Large (22.6M)', 89.2, 75.0, 30.1)])]
