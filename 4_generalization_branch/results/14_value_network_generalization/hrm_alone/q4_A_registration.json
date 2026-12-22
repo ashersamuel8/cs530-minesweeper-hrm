@@ -1,0 +1,17 @@
+{
+  "format": "masked-hrm-trm-v1",
+  "checkpoint_hash": "e6c7ff34f9ddaa73dacf6ecd0af098ba3de63fae23b24a3d255c3787bc8a0a56",
+  "release_hash": "e7a29b131e5ce7c411e07e628a0c839ba27113b423de29922da36a19fb90aca1",
+  "segments": 2,
+  "threshold": 0.002,
+  "batch_size": 64,
+  "device": "cuda",
+  "precision": "cuda-fp16",
+  "step": 776004,
+  "checkpoint_kind": "rectangle",
+  "weights": "ema",
+  "protocol_conforming": false,
+  "nonconforming_reason": "trained on rectangular boards whose mine densities include ~20.5%, inside the held-out 19-21% band; a nonconforming baseline (PROTOCOL.md)",
+  "selection": "validation only",
+  "note": "Q4 arm A: rectangle-trained HRM medium, zero-shot; checkpoint default settings"
+}
