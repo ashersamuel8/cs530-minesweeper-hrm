@@ -1,0 +1,419 @@
+{
+  "meta": {
+    "name": "q5_B",
+    "arch": "hrm",
+    "params": 5667649,
+    "train_minutes": 453.73,
+    "iters": 10000,
+    "updates": 796004,
+    "phase_updates": 20000,
+    "phase_minutes": 12.56,
+    "init_from": "/common/home/sp2108/checkpoints/hrm_medium_onpolicy_5.7M_4090_7.3h.pt",
+    "prev_updates": 776004,
+    "prev_minutes": 441.17,
+    "ref_rate": 1758.9681982002403,
+    "device": "NVIDIA RTX A6000",
+    "segments": 2,
+    "thr": 0.002,
+    "lr": 0.0002,
+    "ema": 0.9995,
+    "p_agent": 0.0,
+    "warm_segments": 0,
+    "recover": false,
+    "mistake_weight": 4.0,
+    "consistency_weight": 0.0,
+    "consistency_ramp": 2000,
+    "dream_weight": 0.0,
+    "cond_p": 0.5,
+    "value": false,
+    "weights": "ema",
+    "partial": false,
+    "cfg": {
+      "arch": "hrm",
+      "cin": 12,
+      "d": 192,
+      "blocks": 4,
+      "N": 2,
+      "T": 2,
+      "n": null
+    }
+  },
+  "final": {
+    "Beginner 8x8/10": {
+      "wins": 2331,
+      "games": 3000,
+      "win_rate": 0.777,
+      "ci95": [
+        0.7617554461488918,
+        0.7915360456528064
+      ],
+      "progress": 0.8575309244791667,
+      "guesses": 4965,
+      "guess_deaths": 662,
+      "seconds": 2.9
+    },
+    "Beginner 9x9/10": {
+      "wins": 2695,
+      "games": 3000,
+      "win_rate": 0.8983333333333333,
+      "ci95": [
+        0.8870043979206312,
+        0.9086434151997411
+      ],
+      "progress": 0.9232441609700521,
+      "guesses": 2500,
+      "guess_deaths": 301,
+      "seconds": 3.0
+    },
+    "Intermediate 16x16/40": {
+      "wins": 1465,
+      "games": 2000,
+      "win_rate": 0.7325,
+      "ci95": [
+        0.7126675250229269,
+        0.7514410152928348
+      ],
+      "progress": 0.8351272888183594,
+      "guesses": 3652,
+      "guess_deaths": 506,
+      "seconds": 13.2
+    },
+    "Intermediate 15x13/40": {
+      "wins": 927,
+      "games": 2000,
+      "win_rate": 0.4635,
+      "ci95": [
+        0.44173582226303204,
+        0.48540412732180543
+      ],
+      "progress": 0.6657064514160156,
+      "guesses": 7610,
+      "guess_deaths": 1020,
+      "seconds": 13.4
+    },
+    "Expert 30x16/99": {
+      "wins": 410,
+      "games": 1500,
+      "win_rate": 0.2733333333333333,
+      "ci95": [
+        0.2513797030957771,
+        0.2964450146138539
+      ],
+      "progress": 0.5830393575032552,
+      "guesses": 6396,
+      "guess_deaths": 909,
+      "seconds": 34.3
+    },
+    "Dense 16x16/50": {
+      "wins": 483,
+      "games": 1000,
+      "win_rate": 0.483,
+      "ci95": [
+        0.4521519062661586,
+        0.5139782082857787
+      ],
+      "progress": 0.7025679168701172,
+      "guesses": 3301,
+      "guess_deaths": 480,
+      "seconds": 9.2
+    },
+    "Expert-lite 30x16/80": {
+      "wins": 598,
+      "games": 1000,
+      "win_rate": 0.598,
+      "ci95": [
+        0.5672916198330558,
+        0.6279583080440116
+      ],
+      "progress": 0.79910498046875,
+      "guesses": 2256,
+      "guess_deaths": 340,
+      "seconds": 18.1
+    },
+    "Large 24x24/90": {
+      "wins": 656,
+      "games": 1000,
+      "win_rate": 0.656,
+      "ci95": [
+        0.6260099834408898,
+        0.6847960242001564
+      ],
+      "progress": 0.8300205383300782,
+      "guesses": 1819,
+      "guess_deaths": 277,
+      "seconds": 18.4
+    }
+  },
+  "curve": [
+    {
+      "train_min": 30.0,
+      "updates": 19354,
+      "iters": 9677,
+      "Beginner 9x9/10": 0.85375,
+      "Intermediate 16x16/40": 0.5333333333333333,
+      "Expert 30x16/99": 0.0225
+    },
+    {
+      "train_min": 60.0,
+      "updates": 39034,
+      "iters": 19517,
+      "Beginner 9x9/10": 0.80125,
+      "Intermediate 16x16/40": 0.49833333333333335,
+      "Expert 30x16/99": 0.03
+    },
+    {
+      "train_min": 90.0,
+      "updates": 58714,
+      "iters": 29357,
+      "Beginner 9x9/10": 0.8775,
+      "Intermediate 16x16/40": 0.6183333333333333,
+      "Expert 30x16/99": 0.075
+    },
+    {
+      "train_min": 120.0,
+      "updates": 78362,
+      "iters": 39181,
+      "Beginner 9x9/10": 0.895,
+      "Intermediate 16x16/40": 0.5783333333333334,
+      "Expert 30x16/99": 0.0625
+    },
+    {
+      "train_min": 150.0,
+      "updates": 97980,
+      "iters": 48990,
+      "Beginner 9x9/10": 0.89,
+      "Intermediate 16x16/40": 0.645,
+      "Expert 30x16/99": 0.1125
+    },
+    {
+      "train_min": 180.0,
+      "updates": 117580,
+      "iters": 58790,
+      "Beginner 9x9/10": 0.86,
+      "Intermediate 16x16/40": 0.62,
+      "Expert 30x16/99": 0.1025
+    },
+    {
+      "train_min": 210.0,
+      "updates": 137176,
+      "iters": 68588,
+      "Beginner 9x9/10": 0.905,
+      "Intermediate 16x16/40": 0.6666666666666666,
+      "Expert 30x16/99": 0.155
+    },
+    {
+      "train_min": 240.0,
+      "updates": 156722,
+      "iters": 78361,
+      "Beginner 9x9/10": 0.8925,
+      "Intermediate 16x16/40": 0.6333333333333333,
+      "Expert 30x16/99": 0.105
+    },
+    {
+      "train_min": 270.0,
+      "updates": 176230,
+      "iters": 88115,
+      "Beginner 9x9/10": 0.89375,
+      "Intermediate 16x16/40": 0.62,
+      "Expert 30x16/99": 0.135
+    },
+    {
+      "train_min": 330.0,
+      "updates": 318576,
+      "iters": 61413,
+      "phase": 2,
+      "Beginner 9x9/10": 0.8775,
+      "Intermediate 16x16/40": 0.7266666666666667,
+      "Expert 30x16/99": 0.275,
+      "ema_fixed_mean": 0.49133333333333334,
+      "ema_fixed 16x16/40": 0.71,
+      "ema_fixed 15x13/40": 0.443,
+      "ema_fixed 30x16/99": 0.321
+    },
+    {
+      "train_min": 360.0,
+      "updates": 441612,
+      "iters": 122931,
+      "phase": 2,
+      "Beginner 9x9/10": 0.91,
+      "Intermediate 16x16/40": 0.67,
+      "Expert 30x16/99": 0.17,
+      "ema_fixed_mean": 0.4573333333333333,
+      "ema_fixed 16x16/40": 0.718,
+      "ema_fixed 15x13/40": 0.386,
+      "ema_fixed 30x16/99": 0.268
+    },
+    {
+      "train_min": 390.0,
+      "updates": 565200,
+      "iters": 184725,
+      "phase": 2,
+      "Beginner 9x9/10": 0.8875,
+      "Intermediate 16x16/40": 0.7133333333333334,
+      "Expert 30x16/99": 0.215,
+      "ema_fixed_mean": 0.474,
+      "ema_fixed 16x16/40": 0.711,
+      "ema_fixed 15x13/40": 0.418,
+      "ema_fixed 30x16/99": 0.293
+    },
+    {
+      "train_min": 420.0,
+      "updates": 688842,
+      "iters": 246546,
+      "phase": 2,
+      "Beginner 9x9/10": 0.87,
+      "Intermediate 16x16/40": 0.6766666666666666,
+      "Expert 30x16/99": 0.225,
+      "ema_fixed_mean": 0.47500000000000003,
+      "ema_fixed 16x16/40": 0.73,
+      "ema_fixed 15x13/40": 0.398,
+      "ema_fixed 30x16/99": 0.297
+    }
+  ],
+  "ttc": [
+    {
+      "board": "Intermediate 16x16/40",
+      "segments": 4,
+      "thr": 0.002,
+      "wins": 725,
+      "games": 1000,
+      "win_rate": 0.725,
+      "ci95": [
+        0.696503294821948,
+        0.7517746008141762
+      ],
+      "progress": 0.8319259185791016,
+      "guesses": 1801,
+      "guess_deaths": 256,
+      "seconds": 12.9
+    },
+    {
+      "board": "Intermediate 15x13/40",
+      "segments": 4,
+      "thr": 0.002,
+      "wins": 443,
+      "games": 1000,
+      "win_rate": 0.443,
+      "ci95": [
+        0.4124880399037205,
+        0.47394822653512814
+      ],
+      "progress": 0.6465677490234375,
+      "guesses": 3708,
+      "guess_deaths": 527,
+      "seconds": 12.8
+    },
+    {
+      "board": "Expert 30x16/99",
+      "segments": 4,
+      "thr": 0.002,
+      "wins": 255,
+      "games": 1000,
+      "win_rate": 0.255,
+      "ci95": [
+        0.228958076921478,
+        0.28291710338585335
+      ],
+      "progress": 0.5554619369506836,
+      "guesses": 3958,
+      "guess_deaths": 607,
+      "seconds": 42.7
+    },
+    {
+      "board": "Intermediate 16x16/40",
+      "segments": 2,
+      "thr": 0.0005,
+      "wins": 733,
+      "games": 1000,
+      "win_rate": 0.733,
+      "ci95": [
+        0.7047265646086438,
+        0.7594901006500983
+      ],
+      "progress": 0.8460601806640625,
+      "guesses": 1985,
+      "guess_deaths": 255,
+      "seconds": 7.2
+    },
+    {
+      "board": "Intermediate 15x13/40",
+      "segments": 2,
+      "thr": 0.0005,
+      "wins": 426,
+      "games": 1000,
+      "win_rate": 0.426,
+      "ci95": [
+        0.39569154544653623,
+        0.4568748355442496
+      ],
+      "progress": 0.657438720703125,
+      "guesses": 4401,
+      "guess_deaths": 550,
+      "seconds": 7.2
+    },
+    {
+      "board": "Expert 30x16/99",
+      "segments": 2,
+      "thr": 0.0005,
+      "wins": 289,
+      "games": 1000,
+      "win_rate": 0.289,
+      "ci95": [
+        0.2617539675950579,
+        0.31786098360839893
+      ],
+      "progress": 0.5994802932739258,
+      "guesses": 4886,
+      "guess_deaths": 611,
+      "seconds": 26.3
+    },
+    {
+      "board": "Intermediate 16x16/40",
+      "segments": 4,
+      "thr": 0.0005,
+      "wins": 716,
+      "games": 1000,
+      "win_rate": 0.716,
+      "ci95": [
+        0.6872653238598468,
+        0.7430814559508324
+      ],
+      "progress": 0.8161805419921875,
+      "guesses": 1953,
+      "guess_deaths": 267,
+      "seconds": 13.4
+    },
+    {
+      "board": "Intermediate 15x13/40",
+      "segments": 4,
+      "thr": 0.0005,
+      "wins": 437,
+      "games": 1000,
+      "win_rate": 0.437,
+      "ci95": [
+        0.4065556939663417,
+        0.46792649525554353
+      ],
+      "progress": 0.6660386962890625,
+      "guesses": 4553,
+      "guess_deaths": 531,
+      "seconds": 15.4
+    },
+    {
+      "board": "Expert 30x16/99",
+      "segments": 4,
+      "thr": 0.0005,
+      "wins": 272,
+      "games": 1000,
+      "win_rate": 0.272,
+      "ci95": [
+        0.24533077432626527,
+        0.3004142914291289
+      ],
+      "progress": 0.600115478515625,
+      "guesses": 4775,
+      "guess_deaths": 596,
+      "seconds": 50.5
+    }
+  ]
+}

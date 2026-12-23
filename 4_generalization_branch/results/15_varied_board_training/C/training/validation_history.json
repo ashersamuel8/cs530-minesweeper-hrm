@@ -1,0 +1,102 @@
+[
+  {
+    "step": 1000,
+    "validation_win_rate": 0.3888888888888889,
+    "games": 144
+  },
+  {
+    "step": 2000,
+    "validation_win_rate": 0.3055555555555556,
+    "games": 144
+  },
+  {
+    "step": 3000,
+    "validation_win_rate": 0.375,
+    "games": 144
+  },
+  {
+    "step": 4000,
+    "validation_win_rate": 0.3472222222222222,
+    "games": 144
+  },
+  {
+    "step": 5000,
+    "validation_win_rate": 0.3125,
+    "games": 144
+  },
+  {
+    "step": 6000,
+    "validation_win_rate": 0.3611111111111111,
+    "games": 144
+  },
+  {
+    "step": 7000,
+    "validation_win_rate": 0.3472222222222222,
+    "games": 144
+  },
+  {
+    "step": 8000,
+    "validation_win_rate": 0.3263888888888889,
+    "games": 144
+  },
+  {
+    "step": 9000,
+    "validation_win_rate": 0.2916666666666667,
+    "games": 144
+  },
+  {
+    "step": 10000,
+    "validation_win_rate": 0.3680555555555556,
+    "games": 144
+  },
+  {
+    "step": 11000,
+    "validation_win_rate": 0.3541666666666667,
+    "games": 144
+  },
+  {
+    "step": 12000,
+    "validation_win_rate": 0.3958333333333333,
+    "games": 144
+  },
+  {
+    "step": 13000,
+    "validation_win_rate": 0.3611111111111111,
+    "games": 144
+  },
+  {
+    "step": 14000,
+    "validation_win_rate": 0.3541666666666667,
+    "games": 144
+  },
+  {
+    "step": 15000,
+    "validation_win_rate": 0.3125,
+    "games": 144
+  },
+  {
+    "step": 16000,
+    "validation_win_rate": 0.3125,
+    "games": 144
+  },
+  {
+    "step": 17000,
+    "validation_win_rate": 0.3541666666666667,
+    "games": 144
+  },
+  {
+    "step": 18000,
+    "validation_win_rate": 0.3263888888888889,
+    "games": 144
+  },
+  {
+    "step": 19000,
+    "validation_win_rate": 0.3333333333333333,
+    "games": 144
+  },
+  {
+    "step": 20000,
+    "validation_win_rate": 0.3333333333333333,
+    "games": 144
+  }
+]

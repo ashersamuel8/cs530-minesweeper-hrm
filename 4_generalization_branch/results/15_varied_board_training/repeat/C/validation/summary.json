@@ -1,0 +1,65 @@
+{
+  "split": "validation",
+  "checkpoint_hash": "80ada498583dc6e00543fc04ce7e332e719de0cabb83c750bc7e5effa19fdef2",
+  "release_hash": "e7a29b131e5ce7c411e07e628a0c839ba27113b423de29922da36a19fb90aca1",
+  "checkpoint_kind": "masked",
+  "protocol_conforming": false,
+  "nonconforming_reason": "warm-started from: trained on rectangular boards whose mine densities include ~20.5%, inside the held-out 19-21% band; a nonconforming baseline (PROTOCOL.md)",
+  "settings": {
+    "segments": 2,
+    "threshold": 0.002,
+    "batch_size": 64,
+    "device": "cuda"
+  },
+  "overall": {
+    "games": 2400,
+    "outcomes": {
+      "mine_loss": 1404,
+      "win": 996
+    },
+    "win_rate": 0.415,
+    "win_ci95": [
+      0.3954381420499527,
+      0.434833536416715
+    ],
+    "completion_rate": 1.0,
+    "wall_seconds": {
+      "mean": 0.05636068478983361,
+      "median": 0.054131878321641125,
+      "p95": 0.09764242058008676,
+      "p99": 0.10414079600013793,
+      "maximum": 0.10414079600013793
+    },
+    "mask_bootstrap_ci95": [
+      0.35375,
+      0.4775
+    ]
+  },
+  "suites": {
+    "validation": {
+      "games": 2400,
+      "outcomes": {
+        "mine_loss": 1404,
+        "win": 996
+      },
+      "win_rate": 0.415,
+      "win_ci95": [
+        0.3954381420499527,
+        0.434833536416715
+      ],
+      "completion_rate": 1.0,
+      "wall_seconds": {
+        "mean": 0.05636068478983361,
+        "median": 0.054131878321641125,
+        "p95": 0.09764242058008676,
+        "p99": 0.10414079600013793,
+        "maximum": 0.10414079600013793
+      },
+      "mask_bootstrap_ci95": [
+        0.35375,
+        0.4775
+      ]
+    }
+  },
+  "timing": "Batched amortized wall time per game; not single-game latency"
+}

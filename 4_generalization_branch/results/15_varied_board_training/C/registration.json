@@ -1,0 +1,17 @@
+{
+  "format": "masked-hrm-trm-v1",
+  "checkpoint_hash": "fe2bb477e9b2035e7dfd74dfafd18720fa271cdd1a6a6337605668ffb9a1678b",
+  "release_hash": "e7a29b131e5ce7c411e07e628a0c839ba27113b423de29922da36a19fb90aca1",
+  "segments": 2,
+  "threshold": 0.002,
+  "batch_size": 64,
+  "device": "cuda",
+  "precision": "cuda-fp16",
+  "step": 12000,
+  "checkpoint_kind": "masked",
+  "weights": null,
+  "protocol_conforming": false,
+  "nonconforming_reason": "warm-started from: trained on rectangular boards whose mine densities include ~20.5%, inside the held-out 19-21% band; a nonconforming baseline (PROTOCOL.md)",
+  "selection": "validation only",
+  "note": "Q5 arm C, trained and tested by sp2108"
+}

@@ -1,0 +1,8 @@
+{
+  "step": 20000,
+  "target_updates": 20000,
+  "complete": true,
+  "best_validation_win_rate": 0.3958333333333333,
+  "elapsed_seconds": 6696.620695122983,
+  "loss": 0.3400193154811859
+}

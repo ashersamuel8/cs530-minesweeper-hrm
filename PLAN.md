@@ -104,21 +104,21 @@ and CSP's results on every group.
 
 ## Status
 
-As of December 22, 2026, 3:40 PM. Who runs what is in
+As of December 22, 2026, 8:10 PM. Every planned run has finished. Who runs what is in
 [`TEAM_RUNS.md`](4_generalization_branch/code/slurm/TEAM_RUNS.md).
 
 | Piece | Done | Still open |
 |---|---|---|
-| Q1, Q2: architectures | all ten designs, 6 hours each, one seed | second seed of five designs, running |
+| Q1, Q2: architectures | all ten designs, 6 hours each; second seed of five. Full-gradient HRM, the TRM control and `prop` win 26-28% of expert games in both runs, HRM and `ff` 18-22%. No evidence that two modules help | second seed of the other five, including `trm` |
 | Q2: more thinking at play time (E2b) | 2 and 4 passes on every design: 4 did not help the recursive models overall | `prop` with 5-60 iterations; `deep` with 1 and 8 passes |
-| Q3: boosts | `deep`, `recover`, `rules` and `dream` for 30 minutes against a control: no reliable gain | longer runs of the control, `deep`, `recover` and `rules`, running; `dream` dropped |
+| Q3: boosts | `deep`, `recover`, `rules` and `dream` for 30 minutes, then all but `dream` for about 3 hours, against a control: no reliable gain | `dream` dropped |
 | Q4: unseen boards | HRM medium on validation and the held-out test: 9.4% against CSP's 22.4% | none |
-| Q5: extra training on varied boards | arm B (rectangles) trained | arm C training; validation and held-out test for both |
+| Q5: extra training on varied boards | held-out test: C (varied) 17.4%, B (rectangles) 10.8%, C minus B +6.6 (5.7 to 7.6). Han's repeat: +7.0 (6.1 to 7.9) | a run with a different seed |
 | Arm D: varied boards from scratch | Han's HRM, 100,000 updates: 28.3% on the development boards against CSP's 38.8% | not run on validation or test |
 
 Work outside the ground rule, reported separately because it uses exact solving or hand-written clue rules: MCTS,
-opening provably safe cells first, the value network and the two-click rule. The value network's held-out test is
-running.
+opening provably safe cells first, the value network and the two-click rule. On the held-out test the
+value network won 24.1%, the two-click rule 24.5% and the CSP solver 22.4%.
 
 All code is on the `experiments` branch: [`3_code_and_results/code/`](3_code_and_results/code/) for the agent and
 [`4_generalization_branch/code/`](4_generalization_branch/code/) for varied boards.

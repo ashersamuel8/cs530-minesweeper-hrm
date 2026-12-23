@@ -18,13 +18,23 @@ Sachan's value-network system (`3_code_and_results/learned_guessing`), run witho
 Differences are in percentage points, paired by game. Intervals resample whole board layouts. The network's lead over the
 two-click rule is not significant.
 
-## Held-out test
+## Held-out test (24,000 games, 1,200 board layouts)
 
-Not finished when this was written. `test_registration.json` holds the settings, saved before any test game was played.
+| Player | Win rate | Value network minus this player (95% interval) |
+|---|---:|---:|
+| HRM-Medium alone | 9.4% | +14.7 (13.4 to 16.0) |
+| CSP solver | 22.4% | +1.8 (1.3 to 2.2) |
+| Exact solver, lowest-risk guess (`greedy`) | 22.9% | +1.3 (0.8 to 1.7) |
+| **Exact solver, two-click rule without learning (`two_step`)** | **24.5%** | -0.4 (-0.7 to 0.0) |
+| Exact solver + value network (`value`) | 24.1% | |
+
+Run once, with the settings saved beforehand in `test_registration.json`. The value network beats the CSP solver (the
+registered main comparison) and the lowest-risk rule, but not the two-click rule: its small validation lead reversed.
+No game timed out.
 
 ## Files
 
-- `validation/`: every game of the three solver-based players, the run settings and a summary.
+- `validation/` and `test/`: every game of the three solver-based players, the run settings and a summary.
 - `hrm_alone/`: HRM-Medium without a solver, on validation and on the held-out test. The report uses these test results.
 - The CSP solver's games are in `../08_generalization_v1/csp_validation_full` and `csp_test_full`.
 

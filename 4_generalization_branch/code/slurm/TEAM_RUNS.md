@@ -1,33 +1,29 @@
 # Team runs on iLab
 
-Updated December 22, 2026, 3:40 PM. This lists what is finished, what is running and what is still needed. Background
+Updated December 22, 2026, 8:10 PM. This lists what we ran and where the results are. Background
 and reasons: `PLAN.md` in the repository. The copy of this file inside the shared package on iLab may be older; use
 the one on GitHub (`experiments` branch).
 
 ## What is still needed
 
-| Task | Plan question | Who | When |
-|---|---|---|---|
-| Q5 arm B (rectangles): validation, register, held-out test | Q5 | Han | now, training is finished |
-| Q5 arm C (varied boards): the same steps | Q5 | Han | when job 2097010 ends |
-| Send result files to Samuel | all | everyone with a finished run | see the last section |
+Nothing. All planned runs are finished and their results are in the repository.
 
-## Finished or running: don't submit these again
+## Finished: don't submit these again
 
 | Runs | Plan question | Status |
 |---|---|---|
 | All ten architecture designs, 6 hours each | Q1, Q2 | finished |
-| Second seed of `hrm`, `hrm_fullgrad`, `trm_ms_ctl`, `prop`, `ff` | Q1, Q2 | running (Samuel) |
+| Second seed of `hrm`, `hrm_fullgrad`, `trm_ms_ctl`, `prop`, `ff` | Q1, Q2 | finished, `3_code_and_results/results/09_second_seeds` |
 | Boosts for 30 minutes: `control`, `deep`, `recover`, `rules`, `dream` | Q3 | finished |
-| Boosts for 3 hours: `q3_control`, `q3_deep` | Q3 | running (Samuel) |
-| Boosts for 310,000 updates: `q3_recover`, `q3_rules` | Q3 | running (account sp2108) |
+| Boosts for 3 hours: `q3_control`, `q3_deep` | Q3 | finished, `3_code_and_results/results/10_training_recipes` |
+| Boosts for 310,000 updates: `q3_recover`, `q3_rules` | Q3 | finished (Sachan), same folder |
 | Longer `dream` run | Q3 | dropped |
 | HRM medium on unseen boards, validation and held-out test | Q4 | finished |
-| Value network on unseen boards, held-out test | separate diagnostic, uses a solver | running (Samuel) |
-| Extra training on rectangles (B) and varied boards (C) | Q5 | B finished, C running (Han) |
+| Value network on unseen boards, held-out test | separate diagnostic, uses a solver | finished, `results/14_value_network_generalization` |
+| Extra training on rectangles (B) and varied boards (C) | Q5 | finished and tested by Sachan and again by Han, `results/15_varied_board_training` |
 
-**Held-out test rule:** each model plays the test set once, after it is registered. HRM medium has already played it,
-so don't run it again.
+**Held-out test rule:** each model plays the test set once, after it is registered. HRM medium and all four
+Q5 models have already played it, so don't run them again.
 
 ## Setup (only for a new account, about 10 minutes)
 
@@ -52,7 +48,7 @@ grep -c '"complete": true' minesweeper-smoke-*.log    # must print 2 (or more)
 All runs go through Slurm. `squeue -u $USER` shows your jobs (R = running, PD = waiting; the last column says why)
 and `scancel JOBID` stops one. Don't start training with `python` directly in the terminal.
 
-## Q5: testing arms B and C
+## Q5: testing arms B and C (done, kept for reference)
 
 Q5 asks whether extra training on varied boards helps more than the same number of extra updates on rectangles. Both
 arms started from HRM medium and trained for 20,000 updates. The answer is C minus B on the held-out test, so both
