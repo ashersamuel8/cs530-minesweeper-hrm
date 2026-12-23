@@ -1,26 +1,23 @@
-% Figures are placed alongside the experiments in final_report.tex.
+% Figures are placed alongside the experiments in final_report_long.tex.
 \newcommand{\hrmProgressFigure}{%
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[x=7.6pt,y=17pt,font=\sffamily\footnotesize]
-\foreach \x in {10,15,20,25,30,35}{
-  \draw[black!14] (\x,0.55)--(\x,2.5) (\x,3.95)--(\x,5.85);
-  \node[text=black!65] at (\x,0){\x\%};
-}
-\node[anchor=west,font=\sffamily\bfseries\footnotesize] at (-6,6.55){A\quad Weight selection at five hours};
-\node[anchor=west,font=\sffamily\bfseries\footnotesize] at (-6,3.2){B\quad Independent evaluations after continued training};
-\node[anchor=east,text=black!70] at (43,6.55){Gain (pp)};
-\foreach \y/\name/\a/\b/\gain in {5.35/HRM-Medium/13.7/25.5/11.8,4.35/HRM-Large/12.7/22.0/9.3,2/HRM-Medium/25.2/31.5/6.3,1/HRM-Large/21.6/30.1/8.5}{
-  \node[anchor=west] at (-6,\y){\name};
-  \draw[clueblue!60,line width=1.5pt] (\a,\y)--(\b,\y);
-  \draw[fill=white,black!65,thick] (\a,\y) circle (2.6pt);
-  \fill[clueblue] (\b,\y) circle (2.9pt);
-  \node[anchor=east,xshift=-2pt,fill=white,inner sep=1.5pt] at (\a,\y){\a};
-  \node[anchor=west,xshift=3pt,text=clueblue!75!black,fill=white,inner sep=1.5pt] at (\b,\y){\b};
-  \node[anchor=east,font=\sffamily\bfseries\footnotesize] at (43,\y){+\gain};
+\begin{tikzpicture}[x=6.2pt,y=17pt,font=\sffamily\footnotesize]
+\node[anchor=west,font=\sffamily\bfseries\footnotesize] at (-14,7.1){A\quad Weight selection at five hours};
+\node[anchor=west,font=\sffamily\bfseries\footnotesize] at (-14,3.4){B\quad Continued training};
+\fill[black!30] (22,7.0) rectangle +(0.9,0.38); \node[anchor=west,text=black!70] at (23.1,7.2){Before};
+\fill[clueblue] (30,7.0) rectangle +(0.9,0.38); \node[anchor=west,text=black!70] at (31.1,7.2){After};
+\node[anchor=east,text=black!70] at (50,7.2){Gain (pp)};
+\foreach \y/\name/\a/\b/\gain in {5.9/HRM-Medium/13.7/25.5/11.8,4.5/HRM-Large/12.7/22.0/9.3,2.2/HRM-Medium/25.2/31.5/6.3,0.8/HRM-Large/21.6/30.1/8.5}{
+  \node[anchor=west] at (-14,\y){\name};
+  \fill[black!30] (0,\y+0.05) rectangle (\a,\y+0.45);
+  \fill[clueblue] (0,\y-0.45) rectangle (\b,\y-0.05);
+  \node[anchor=west,text=black!65] at (\a,\y+0.25){\a\%};
+  \node[anchor=west,text=clueblue!75!black] at (\b,\y-0.25){\b\%};
+  \node[anchor=east,font=\sffamily\bfseries\footnotesize] at (50,\y){+\gain};
 }
 \end{tikzpicture}
-\caption{Expert win rates. In A, gray dots show the latest weights and blue dots show the moving average. In B, gray dots show the five-hour models and blue dots show the selected checkpoints at 7.3 hours for Medium and 19.2 hours for Large. Gains are in percentage points (pp) within each row.}
+\caption{Expert win rates. In A, gray bars show the latest weights and blue bars the moving average. In B, gray bars show the five-hour models and blue bars the selected checkpoints at 7.3 hours for Medium and 19.2 hours for Large. Gains are in percentage points (pp) within each row.}
 \label{fig:hrm-progress}
 \end{figure}%
 }
@@ -29,31 +26,25 @@
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[x=20pt,y=16pt,font=\sffamily\footnotesize]
-\foreach \x in {-4,-2,0,2,4}{
- \draw[black!14] (\x,0.5)--(\x,5.5);
- \node[text=black!70] at (\x,0){$\x$};
-}
 \draw[black!60] (0,0.5)--(0,5.5);
 \node[anchor=west] at (-13,6.2){Board};
 \node at (-9.15,6.2){Control};
 \node at (-6.45,6.2){Extra passes};
-\node at (0,6.2){Difference and 95\% interval (pp)};
-\node[anchor=east] at (6.35,6.2){Gain};
-\foreach \y/\board/\base/\test/\low/\gain/\high/\lbl in {
-5/8\times8/78.5/76.8/-3.78/-1.667/0.44/-1.67,
-4/9\times9/88.9/89.1/-1.45/0.133/1.72/+0.13,
-3/16\times16/74.2/73.7/-3.27/-0.55/2.17/-0.55,
-2/15\times13/44.8/45.0/-2.88/0.2/3.28/+0.20,
-1/30\times16/33.3/34.1/-2.58/0.8/4.18/+0.80}{
+\node at (0,6.2){Difference (pp)};
+\foreach \y/\board/\base/\test/\gain/\lbl in {
+5/8\times8/78.5/76.8/-1.667/-1.67,
+4/9\times9/88.9/89.1/0.133/+0.13,
+3/16\times16/74.2/73.7/-0.55/-0.55,
+2/15\times13/44.8/45.0/0.2/+0.20,
+1/30\times16/33.3/34.1/0.8/+0.80}{
  \node[anchor=west] at (-13,\y){$\board$};
  \node at (-9.15,\y){\base\%};
  \node at (-6.45,\y){\test\%};
- \draw[clueblue,line width=1.3pt] (\low,\y)--(\high,\y);
- \fill[clueblue] (\gain,\y) circle (2.8pt);
- \node[anchor=east] at (6.35,\y){$\lbl$};
+ \fill[black!30] (0,\y-0.28) rectangle (\gain,\y+0.28);
+ \node[anchor=west,text=black!70] at ({max(\gain,0)+0.1},\y){$\lbl$};
 }
 \end{tikzpicture}
-\caption{Three more hours of standard training versus extra passes with full gradients through the last cycle. Each model played 3,000 games per beginner board, 2,000 per intermediate board and 1,500 on expert. Differences use unrounded counts. Bars show approximate 95\% intervals for differences in independent proportions.}
+\caption{Three more hours of standard training versus extra passes with full gradients through the last cycle. Each model played 3,000 games per beginner board, 2,000 per intermediate board and 1,500 on expert. Differences use unrounded counts. Gray bars: every difference is within noise (each 95\% interval includes zero).}
 \label{fig:boost-comparison}
 \end{figure}%
 }
@@ -61,58 +52,26 @@
 \newcommand{\architectureRatesFigure}{%
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[x=9.5pt,y=13pt,font=\sffamily\footnotesize]
-\foreach \x in {10,15,20,25,30}{
-  \draw[black!14] (\x,0.55)--(\x,10.55);
-  \node[text=black!65] at (\x,0){\x\%};
+\begin{tikzpicture}[x=8pt,y=13pt,font=\sffamily\footnotesize]
+\node[anchor=west,text=black!70] at (0,11.2){Expert win rate};
+% Win rates from architecture_results.json, Expert 30x16/99
+\foreach \y/\name/\r/\c in {
+10/{TRM}/27.4/clueblue,
+9/{Propagation network}/27.4/clueblue,
+8/{HRM, full gradient}/27.1/clueblue,
+7/{TRM scale control}/26.7/clueblue,
+6/{HRM}/22.2/black!70,
+5/{Multi-scale HRM}/21.9/clueblue,
+4/{HRM scale control}/21.7/clueblue,
+3/{Feed-forward, 8 blocks}/21.2/clueblue,
+2/{Multi-scale TRM}/20.8/clueblue,
+1/{Feed-forward, 48 blocks}/13.2/clueblue}{
+  \node[anchor=east] at (-0.6,\y){\name};
+  \fill[\c] (0,\y-0.32) rectangle (\r,\y+0.32);
+  \node[anchor=west] at (\r+0.2,\y){\r\%};
 }
-\draw[black!55,dashed] (22.2,0.55)--(22.2,10.55);
-\node[anchor=west] at (-5,11.4){Architecture};
-\node at (20,11.4){Expert win rate and 95\% interval};
-\node[anchor=east] at (34.5,11.4){Win rate};
-% Wilson intervals from architecture_results.json, Expert 30x16/99
-\node[anchor=west] at (-5,1){Feed-forward, 48 blocks};
-\draw[clueblue,line width=1.25pt] (11.581,1)--(15.007,1);
-\fill[clueblue] (13.200,1) circle (2.6pt);
-\node[anchor=east] at (34.5,1){13.2\%};
-\node[anchor=west] at (-5,2){Multi-scale TRM};
-\draw[clueblue,line width=1.25pt] (18.822,2)--(22.927,2);
-\fill[clueblue] (20.800,2) circle (2.6pt);
-\node[anchor=east] at (34.5,2){20.8\%};
-\node[anchor=west] at (-5,3){Feed-forward, 8 blocks};
-\draw[clueblue,line width=1.25pt] (19.207,3)--(23.341,3);
-\fill[clueblue] (21.200,3) circle (2.6pt);
-\node[anchor=east] at (34.5,3){21.2\%};
-\node[anchor=west] at (-5,4){HRM scale control};
-\draw[clueblue,line width=1.25pt] (19.720,4)--(23.891,4);
-\fill[clueblue] (21.733,4) circle (2.6pt);
-\node[anchor=east] at (34.5,4){21.7\%};
-\node[anchor=west] at (-5,5){Multi-scale HRM};
-\draw[clueblue,line width=1.25pt] (19.912,5)--(24.098,5);
-\fill[clueblue] (21.933,5) circle (2.6pt);
-\node[anchor=east] at (34.5,5){21.9\%};
-\node[anchor=west] at (-5,6){HRM};
-\draw[black!70,line width=1.25pt] (20.169,6)--(24.373,6);
-\fill[black!70] (22.200,6) circle (2.6pt);
-\node[anchor=east] at (34.5,6){22.2\%};
-\node[anchor=west] at (-5,7){TRM scale control};
-\draw[clueblue,line width=1.25pt] (24.555,7)--(29.030,7);
-\fill[clueblue] (26.733,7) circle (2.6pt);
-\node[anchor=east] at (34.5,7){26.7\%};
-\node[anchor=west] at (-5,8){HRM, full gradient};
-\draw[clueblue,line width=1.25pt] (24.879,8)--(29.372,8);
-\fill[clueblue] (27.067,8) circle (2.6pt);
-\node[anchor=east] at (34.5,8){27.1\%};
-\node[anchor=west] at (-5,9){Propagation network};
-\draw[clueblue,line width=1.25pt] (25.203,9)--(29.713,9);
-\fill[clueblue] (27.400,9) circle (2.6pt);
-\node[anchor=east] at (34.5,9){27.4\%};
-\node[anchor=west] at (-5,10){TRM};
-\draw[clueblue,line width=1.25pt] (25.203,10)--(29.713,10);
-\fill[clueblue] (27.400,10) circle (2.6pt);
-\node[anchor=east] at (34.5,10){27.4\%};
 \end{tikzpicture}
-\caption{Six hours per architecture on the same GPU. The dashed line marks standard HRM. Intervals are Wilson intervals for individual win rates across games. These are first-run results. Table~\ref{tab:seeds} reports a second run for five designs.}
+\caption{Six hours per architecture on the same GPU. Standard HRM is shown in dark gray. Each bar covers 1,500 expert games. These are first-run results. Table~\ref{tab:seeds} reports a second run for five designs.}
 \label{fig:architecture-rates}
 \end{figure}%
 }
@@ -121,22 +80,16 @@
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[x=29pt,y=17pt,font=\sffamily\footnotesize]
-\foreach \x in {0,1,2,3,4,5,6}{
-  \draw[black!16] (\x,0.5)--(\x,3.5);
-  \node[text=black!65] at (\x,0){\x};
-}
+\draw[black!60] (0,0.5)--(0,3.5);
 \node[anchor=west] at (-4.6,4.24){Guessing strategy};
-\node at (3,4.24){Gain over random ties (pp)};
-\node[anchor=east] at (8.25,4.24){Win rate};
-\foreach \y/\name/\lo/\val/\hi/\score in {3/Fewest neighbors/1.55/2.42/3.28/38.28,2/Value from solver summaries/2.11/2.99/3.88/38.86,1/Two-click survival/3.27/4.14/5.01/40.00}{
+\node[anchor=west] at (0,4.24){Gain over random ties, 35.86\% (pp)};
+\foreach \y/\name/\val in {3/Fewest neighbors/2.42,2/Value from solver summaries/2.99,1/Two-click survival/4.14}{
   \node[anchor=west] at (-4.6,\y){\name};
-  \draw[safegreen,line width=1.4pt] (\lo,\y)--(\hi,\y);
-  \fill[safegreen] (\val,\y) circle (3pt);
-  \node[anchor=west] at (\hi,\y){+\val};
-  \node[anchor=east] at (8.25,\y){\score\%};
+  \fill[safegreen] (0,\y-0.3) rectangle (\val,\y+0.3);
+  \node[anchor=west] at (\val,\y){+\val};
 }
 \end{tikzpicture}
-\caption{Paired gains and 95\% intervals relative to the 35.86\% random tie-breaker. Each comparison counts wins gained and lost on the same boards. The value network here uses only solver summaries.}
+\caption{Paired gains over the 35.86\% random tie-breaker, all clearly above zero. Each comparison counts wins gained and lost on the same boards. The value network here uses only solver summaries.}
 \label{fig:guess-effects}
 \end{figure}%
 }

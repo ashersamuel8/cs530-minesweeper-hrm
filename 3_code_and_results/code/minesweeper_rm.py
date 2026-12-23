@@ -43,15 +43,7 @@ policy acts (--opt_lr, --opt_beta = step size and offset penalty); the offset is
 train --consistency_weight w adds w * energy to the per-segment BCE loss so the network itself learns to respect the
 rules. Both are off by default.
 
-Dreaming + search + value head (strategy 7; after World Models / Dreamer, MuZero / AlphaZero and actor-critic):
-train --dream_weight w adds two input channels of hypothesised cells (assumed mine / assumed safe) and teaches the
-network P(mine | visible board, hypotheses) by showing it the true labels of a random share of the covered cells;
-at play time it then imagines full mine layouts a few cells at a time (dream). train --value fits a critic,
-P(the agent wins from here), on the agent's own games, as a probe on the detached state. eval --search uses both on
-forced guesses only: the --search_k safest cells are each tried on --dreams imagined layouts, the network thinks on
-each imagined next position and the critic scores it; the cell with the best (1 - P(mine)) * mean value is clicked.
-No solver anywhere: dreams, values and choices all come from the network. Every eval also reports how many losses
-came from a forced guess.
+Every eval also reports how many losses came from a forced guess.
 
 Feed-forward baseline (ff.py): --arch ff stacks distinct blocks applied once, with no recursion and no memory between
 moves: the non-recursive control for "is recursion better?". --blocks 8 matches HRM medium's parameters, --blocks 48
@@ -231,158 +223,9 @@ def refine(model, state0, rev, counts, M, steps, lr=0.01, beta=0.1, w_clue=1.0, 
         return best_logits.float()
 
 
-# ============================================================================ dreaming, value head and search (strategy 7)
-def enc(cin, rev, counts, M, hyp=None, mask=None):
-    """encode() plus, for a dreaming model (cin 14), two hypothesis channels: cells assumed to be mines / safe."""
-    x = encode(rev, counts, M, mask)
-    if cin == 12:
-        return x
-    hm, hs = hyp if hyp is not None else (torch.zeros_like(rev), torch.zeros_like(rev))
-    return torch.cat([x, hm.float().unsqueeze(1), hs.float().unsqueeze(1)], 1)
-
-
 def load_weights(model, sd):
-    """load_state_dict that also accepts weights with fewer input channels (the new ones get zero weights), so a
-    trained 12-channel model can be warm-started as a dreaming 14-channel one and, with no hypotheses, plays as before."""
-    sd = {k: v.float() for k, v in sd.items()}
-    w, cin = sd['embed.weight'], model.embed.in_channels
-    if w.shape[1] < cin:
-        sd['embed.weight'] = torch.cat([w, w.new_zeros(w.shape[0], cin - w.shape[1], *w.shape[2:])], 1)
-    model.load_state_dict(sd)
-
-
-def hypotheses(rev, mines, frac, mask=None):
-    """Training-time conditioning for dreaming: a share frac of the boards shows the true label of a random fraction
-    u ~ U(0,1) of its covered cells in the hypothesis channels. Returns (board indices, assumed mines, assumed safe)."""
-    sel = (torch.rand(rev.shape[0], device=rev.device) < frac).nonzero().squeeze(1)
-    r, m = rev[sel], mines[sel]
-    h = (torch.rand(r.shape, device=rev.device) < torch.rand(len(sel), 1, 1, device=rev.device)) & ~r
-    if mask is not None:
-        h &= mask[sel]
-    return sel, h & m, h & ~m
-
-
-@torch.no_grad()
-def dream(model, st, rev, counts, M, n, rounds, amp, mask=None):
-    """Imagine n full mine layouts per board that fit what is visible (as far as the network has learned to).
-    MaskGIT-style: each of `rounds` passes predicts P(mine) for the covered cells not yet imagined, given those already
-    imagined (hypothesis channels), and fixes the most confident share of them by sampling from those probabilities.
-    One segment per pass from the move's state st, which is not changed. Returns (B, n, H, W) bool imagined mines."""
-    B, H, W = rev.shape
-    cin = model.embed.in_channels
-    rp = lambda t: t.repeat_interleave(n, 0)
-    sn, r, c = [rp(st[0]), rp(st[1])], rp(rev), rp(counts)
-    mk = None if mask is None else rp(mask)
-    Mn = M if not torch.is_tensor(M) or M.dim() == 0 else rp(M)
-    hm, hs = torch.zeros_like(r), torch.zeros_like(r)
-    for t in range(rounds):
-        with autocast(amp):
-            _, lg = model.segment(sn, enc(cin, r, c, Mn, (hm, hs), mk))
-        p = torch.sigmoid(lg.float())
-        free = ~r & ~hm & ~hs
-        if mk is not None:
-            free &= mk
-        if t == rounds - 1:
-            fix = free
-        else:
-            k = torch.ceil(free.sum((1, 2)).float() / (rounds - t)).long()
-            conf = ((p - 0.5).abs() + 1e-3 * torch.rand_like(p)).masked_fill(~free, -1.0).view(len(r), -1)
-            fix = (conf.argsort(1, descending=True).argsort(1) < k[:, None]).view_as(free) & free
-        mine = torch.rand_like(p) < p
-        hm |= fix & mine
-        hs |= fix & ~mine
-    return hm.view(B, n, H, W)
-
-
-class ValueHead(nn.Module):
-    """Critic: P(the agent wins this game from here), from what the mine head reads (model.readout(state): HRM zH, or
-    zL + up(zH) for a multi-scale HRM; TRM y; prop z), mean- and max-pooled over the board,
-    plus revealed fraction and mine density. Trained on detached features (a probe), so it never changes the mine head."""
-
-    def __init__(s, d, hidden=256):
-        super().__init__()
-        s.net = nn.Sequential(nn.LayerNorm(2 * d + 2), nn.Linear(2 * d + 2, hidden), nn.GELU(), nn.Linear(hidden, 1))
-
-    def forward(s, f):
-        return s.net(f.float()).squeeze(1)
-
-
-def value_features(z, rev, M, mask=None):
-    """Critic input: z mean- and max-pooled over the board's cells, revealed fraction, mine density of covered cells."""
-    z = z.float()
-    M = torch.as_tensor(M, device=z.device, dtype=torch.float32)
-    if mask is None:
-        cov = (~rev).float().sum((1, 2))
-        extra = torch.stack([1 - cov / rev[0].numel(), M / cov.clamp(min=1)], 1)
-        return torch.cat([z.mean((2, 3)), z.amax((2, 3)), extra], 1)
-    m = mask.unsqueeze(1)
-    n = mask.float().sum((1, 2))
-    cov = (mask & ~rev).float().sum((1, 2))
-    extra = torch.stack([1 - cov / n.clamp(min=1), (M / cov.clamp(min=1)).expand_as(cov)], 1)
-    zmean = (z * m).sum((2, 3)) / n.clamp(min=1)[:, None]
-    zmax = z.masked_fill(~m, float('-inf')).amax((2, 3))
-    return torch.cat([zmean, zmax, extra], 1)
-
-
-class ValueReplay:
-    """Ring buffer of (features, won) pairs from finished agent games, for training the critic."""
-
-    def __init__(s, cap, dim, dev):
-        s.f = torch.zeros(cap, dim, dtype=torch.float16, device=dev)
-        s.y = torch.zeros(cap, device=dev)
-        s.cap, s.n, s.i = cap, 0, 0
-
-    def add(s, f, y):
-        f, y = f[-s.cap:], y[-s.cap:]
-        idx = (s.i + torch.arange(len(f), device=s.f.device)) % s.cap
-        s.f[idx], s.y[idx] = f.to(s.f.dtype), y.float()
-        s.i, s.n = (s.i + len(f)) % s.cap, min(s.n + len(f), s.cap)
-
-    def sample(s, b):
-        idx = torch.randint(0, s.n, (b,), device=s.f.device)
-        return s.f[idx].float(), s.y[idx]
-
-
-@torch.no_grad()
-def search_pick(model, vhead, st_pre, st, p, rev, counts, M, S, k, n, rounds, amp, mask=None):
-    """One-ply expectimax over dreamed boards, for forced guesses (no cell below the reveal threshold).
-    Candidates: the k covered cells with the lowest P(mine). For each candidate c and each dreamed layout where c is
-    safe, imagine opening c (its clue, and the flood if it is 0, come from the dream; known clues stay real), let the
-    network think S segments on that imagined position from the carried state st, as it would next move, and ask the
-    critic for P(win). Score(c) = (1 - P(mine at c)) * mean value over those dreams: the risk from the network's own
-    marginal, the value of what opening c would reveal from the dreams. Returns the chosen flat cell index per board."""
-    B, H, W = rev.shape
-    cin = model.embed.in_channels
-    valid = torch.ones_like(rev) if mask is None else mask
-    pm = p.masked_fill(rev | ~valid, 2.0).view(B, -1)
-    kk = max(1, min(k, int((valid & ~rev).sum((1, 2)).min())))
-    cand = pm.topk(kk, 1, largest=False).indices                              # (B, kk)
-    dm = dream(model, st_pre, rev, counts, M, n, rounds, amp, mask)           # (B, n, H, W)
-    N = B * kk * n                                                            # imagined boards, ordered (b, cand, dream)
-    ex = lambda t: t.view(B, 1, 1, H, W).expand(B, kk, n, H, W).reshape(N, H, W)
-    mi = dm.unsqueeze(1).expand(B, kk, n, H, W).reshape(N, H, W)
-    r0, c0 = ex(rev), ex(counts)
-    v0 = None if mask is None else ex(mask)
-    Mn = M if not torch.is_tensor(M) or M.dim() == 0 else M.repeat_interleave(kk * n, 0)
-    click = torch.zeros(N, H * W, dtype=torch.bool, device=rev.device)
-    click.scatter_(1, cand.view(B, kk, 1).expand(B, kk, n).reshape(N, 1), True)
-    click = click.view(N, H, W)
-    safe = ~(click & mi).any((1, 2))
-    cd = F.conv2d(mi.float().unsqueeze(1), _nbr_kernel(rev.device), padding=1).squeeze(1).round().long()
-    ci = torch.where(r0, c0, cd)
-    r1 = flood(r0 | (click & ~mi), mi, ci, v0)
-    s1 = [t.repeat_interleave(kk * n, 0) for t in st]
-    x1 = enc(cin, r1, ci, Mn, None, v0)
-    with autocast(amp):
-        for _ in range(S):
-            s1, _ = model.segment(s1, x1)
-    v = torch.sigmoid(vhead(value_features(model.readout(s1), r1, Mn, v0)))
-    left = ~r1 & ~mi if v0 is None else v0 & ~r1 & ~mi
-    v = torch.where(left.sum((1, 2)) == 0, torch.ones_like(v), v)            # the dream is cleared: a win
-    sf = safe.view(B, kk, n).float()
-    vbar = (v.view(B, kk, n) * sf).sum(2) / sf.sum(2).clamp(min=1)
-    score = (1 - pm.gather(1, cand)) * vbar
-    return cand.gather(1, score.argmax(1, keepdim=True)).squeeze(1)
+    """load_state_dict for checkpoints saved in half precision."""
+    model.load_state_dict({k: v.float() for k, v in sd.items()})
 
 
 # ============================================================================ models
@@ -483,13 +326,11 @@ def wilson(k, n, z=1.96):
 
 @torch.no_grad()
 def play(model, W, H, M, n_games, tlimit, S, thr, dev, amp, chunk_cells=200_000, carry=True,
-         opt_steps=0, opt_lr=0.01, opt_beta=0.1, search=None):
+         opt_steps=0, opt_lr=0.01, opt_beta=0.1):
     """Play up to n_games (stops early after tlimit seconds). Returns win rate, 95% CI, mean progress, and how many
     moves were forced guesses (no cell below thr) and how many games were lost on one.
-    opt_steps > 0: before acting, refine each move's logits by latent optimization against the rule energy (refine).
-    search = dict(value=ValueHead, k, n, rounds): choose forced guesses by search_pick over dreamed boards."""
+    opt_steps > 0: before acting, refine each move's logits by latent optimization against the rule energy (refine)."""
     wins = played = guesses = guess_deaths = 0
-    cin = model.embed.in_channels
     progress = 0.0
     t0 = time.time()
     chunk = max(1, chunk_cells // (W * H))
@@ -506,11 +347,9 @@ def play(model, W, H, M, n_games, tlimit, S, thr, dev, amp, chunk_cells=200_000,
                 break
             r, mi, c = rev[idx], mines[idx], counts[idx]
             st = [sa[idx], sb[idx]] if carry else model.init_state(len(idx), H, W)
-            x = enc(cin, r, c, M)
+            x = encode(r, c, M)
             with autocast(amp):
-                for si in range(S):
-                    if si == S - 1:
-                        st_pre = st                           # input of the last segment: dreams start from here
+                for _ in range(S):
                     st, logits = model.segment(st, x)
             sa[idx], sb[idx] = st[0].to(sa.dtype), st[1].to(sb.dtype)   # carried state = the network's own
             if opt_steps > 0:
@@ -518,16 +357,6 @@ def play(model, W, H, M, n_games, tlimit, S, thr, dev, amp, chunk_cells=200_000,
             pr = torch.sigmoid(logits.float())
             click = policy_clicks(pr, r, thr)
             forced = ~((pr < thr) & ~r).any((1, 2))
-            if search is not None and forced.any():
-                fi = forced.nonzero().squeeze(1)
-                g = max(1, chunk_cells // (W * H * search['k'] * search['n']))
-                for j in range(0, len(fi), g):
-                    b = fi[j:j + g]
-                    pick = search_pick(model, search['value'], [st_pre[0][b], st_pre[1][b]], [st[0][b], st[1][b]],
-                                       pr[b], r[b], c[b], M, S, search['k'], search['n'], search['rounds'], amp)
-                    one = torch.zeros(len(b), W * H, dtype=torch.bool, device=dev)
-                    one.scatter_(1, pick[:, None], True)
-                    click[b] = one.view(len(b), H, W)
             hit = (click & mi).any((1, 2))
             guesses += int(forced.sum())
             guess_deaths += int((hit & forced).sum())
@@ -587,27 +416,6 @@ class Pool:
         s.mistake = torch.zeros_like(s.mines)                       # mines the agent clicked this move
         s.state = model.init_state(B, H, W)
         s.pm, s.wins, s.losses = None, 0, 0
-        s.vf = s.vlen = s.replay = None                             # critic: per-game feature history (strategy 7)
-
-    def record(s, f, mask, L=96):
-        """Keep this move's critic features for the games in mask (the first L moves of a game)."""
-        if s.vf is None:
-            s.vf = torch.zeros(s.B, L, f.shape[1], dtype=torch.float16, device=s.dev)
-            s.vlen = torch.zeros(s.B, dtype=torch.long, device=s.dev)
-        i = (mask & (s.vlen < s.vf.shape[1])).nonzero().squeeze(1)
-        s.vf[i, s.vlen[i]] = f[i].to(s.vf.dtype)
-        s.vlen[i] += 1
-
-    def flush(s, mask, won):
-        """Games in mask are decided: send their recorded positions to the replay buffer, labelled won (1) or not."""
-        if s.vf is None or s.replay is None:
-            return
-        i = (mask & (s.vlen > 0)).nonzero().squeeze(1)
-        if i.numel() == 0:
-            return
-        keep = torch.arange(s.vf.shape[1], device=s.dev)[None] < s.vlen[i, None]
-        s.replay.add(s.vf[i][keep], won[i, None].expand_as(keep)[keep])
-        s.vlen[i] = 0
 
     def reset(s, mask, model):
         n = int(mask.sum())
@@ -646,12 +454,9 @@ class Pool:
         s.losses += int(lost.sum())                           # recover: number of mistakes, not of ended games
         if s.recover:                                         # a board finished in a turn with a mistake must still
             s.wins += int((won & s.agent & ~s.dirty).sum())   # reset, or only mines remain and the agent clicks one
-            s.flush(lost, torch.zeros_like(lost))             # a mistake: no clean win (no more records after it)
-            s.flush(done, won & ~s.dirty)
             s.reset(done, model)                              # every turn forever (dirty already marks it unclean)
         else:
             s.wins += int((won & s.agent).sum())
-            s.flush(won | lost, won)
             s.reset(won | lost, model)
 
 
@@ -710,9 +515,6 @@ def train(a):
                                             'TRM already backpropagates through its whole last recursion'
                                             if cfg['arch'] == 'trm' else 'for prop use --grad_iters'
                                             if cfg['arch'] == 'prop' else 'the feed-forward net has no recursion'))
-    if stt is None and a.dream_weight > 0 and cfg['cin'] == 12:   # dreaming needs the two hypothesis channels
-        cfg = dict(cfg, cin=14)
-    cin = cfg['cin']
     cl = torch.channels_last if amp else torch.contiguous_format
     model = build(cfg)
     if stt is not None:
@@ -730,19 +532,7 @@ def train(a):
     by_upd = a.eval_every_updates > 0                         # learning-curve points every N updates, else every N minutes
     step_eval = a.eval_every_updates if by_upd else a.eval_every * 60
     next_eval = step_eval if step_eval > 0 else float('inf')
-    energy_ema = dream_ema = value_ema = None
-    vhead = vopt = replay = None
-    if a.value:                                               # strategy 7: the critic
-        if a.p_agent <= 0:
-            raise SystemExit('--value learns from the agent\'s own games: set --p_agent > 0')
-        vhead = ValueHead(cfg['d']).to(dev)
-        src = stt if stt is not None else ck0
-        if src is not None and src.get('value'):
-            vhead.load_state_dict(src['value'])
-        vopt = torch.optim.AdamW(vhead.parameters(), lr=a.value_lr, weight_decay=0.01)
-        if stt is not None and stt.get('vopt'):
-            vopt.load_state_dict(stt['vopt'])
-        replay = ValueReplay(a.value_buffer, 2 * cfg['d'] + 2, dev)
+    energy_ema = None
     t_train, it, upd, loss_ema, curve, final, ttc = 0.0, 0, 0, None, list(ck0.get('curve', [])) if ck0 else [], {}, []
     best_score, rollbacks, bad_batches, skips, skips_in_row = -1.0, 0, 0, 0, 0
     if stt is not None:
@@ -759,9 +549,7 @@ def train(a):
 
     def make_pool(i):                                         # a fresh batch of games of TRAIN_SPECS[i]'s size
         W, H, M, B, k, _ = TRAIN_SPECS[i]
-        q = Pool(W, H, M, max(1, int(B * a.batch_scale)), k, model, dev, a.p_agent, a.recover)
-        q.replay = replay
-        return q
+        return Pool(W, H, M, max(1, int(B * a.batch_scale)), k, model, dev, a.p_agent, a.recover)
 
     pools = [make_pool(i) for i in range(len(TRAIN_SPECS))]
     probs = torch.tensor([s[-1] for s in TRAIN_SPECS])
@@ -771,8 +559,7 @@ def train(a):
     # overwriting its last good checkpoint. Every --guard_every iterations, and after any
     # non-finite loss, check the weights: if they are finite, remember them; if not, restore the last good copy,
     # restart the games in progress (their carried latent states may be NaN too) and log it.
-    guarded = [model, ema] + ([vhead] if vhead is not None else [])
-    guarded_opts = [opt] + ([vopt] if vopt is not None else [])
+    guarded = [model, ema]
 
     def weights_finite():
         return bool(torch.stack([torch.isfinite(t).all() for n in guarded for t in n.state_dict().values()
@@ -780,14 +567,12 @@ def train(a):
 
     def snapshot():                                           # deep copies: optimizers load state tensors without copying
         return dict(nets=[copy.deepcopy(n.state_dict()) for n in guarded],
-                    opts=[copy.deepcopy(o.state_dict()) for o in guarded_opts],
-                    scaler=copy.deepcopy(scaler.state_dict()), upd=upd)
+                    opt=copy.deepcopy(opt.state_dict()), scaler=copy.deepcopy(scaler.state_dict()), upd=upd)
 
     def restore(snap):
         for n, s_ in zip(guarded, snap['nets']):
             n.load_state_dict(s_)
-        for o, s_ in zip(guarded_opts, snap['opts']):
-            o.load_state_dict(copy.deepcopy(s_))
+        opt.load_state_dict(copy.deepcopy(snap['opt']))
         scaler.load_state_dict(snap['scaler'])
 
     def guard(bad_pool=None, stuck=False):
@@ -809,8 +594,6 @@ def train(a):
         skips_in_row = 0
         restore(good)
         pools = [make_pool(i) for i in range(len(pools))]
-        if replay is not None:                                # it may hold NaN features from the broken weights
-            replay.n = replay.i = 0
         log(f"  [guard] {'UPDATES KEEP OVERFLOWING' if finite else 'NON-FINITE WEIGHTS'} at update {upd}: rolled back to update {good['upd']} "
             f"and restarted all games (rollback {rollbacks} of at most {a.max_rollbacks})")
         if rollbacks > a.max_rollbacks:
@@ -831,22 +614,19 @@ def train(a):
                     ref_rate=prev['rate'], device=gpu, segments=a.segments, thr=a.thr, lr=a.lr, ema=a.ema,
                     p_agent=a.p_agent, warm_segments=a.warm_segments, recover=a.recover,
                     mistake_weight=a.mistake_weight, consistency_weight=a.consistency_weight,
-                    consistency_ramp=a.consistency_ramp, dream_weight=a.dream_weight, cond_p=a.cond_p,
-                    value=a.value, weights=use, partial=partial, cfg=cfg)
+                    consistency_ramp=a.consistency_ramp, weights=use, partial=partial, cfg=cfg)
 
     def atomic_save(obj, path):                               # never leave a half-written file if the machine stops
         torch.save(obj, path + '.tmp')
         os.replace(path + '.tmp', path)
 
     def save(use, partial):                                   # checkpoint + results so far (survives a later crash)
-        extra = dict(value=sd(vhead, torch.float32)) if vhead is not None else {}
         atomic_save(dict(cfg=cfg, ema=sd(ema, torch.float32), raw=sd(model, torch.float16), use=use, S=a.segments,
-                         thr=a.thr, meta=meta(use, partial), curve=curve, **extra), os.path.join(a.out, f'{name}.pt'))
-        if partial:                                           # (the critic's replay buffer is not saved: it refills)
+                         thr=a.thr, meta=meta(use, partial), curve=curve), os.path.join(a.out, f'{name}.pt'))
+        if partial:
             atomic_save(dict(cfg=cfg, prev=prev, model=sd(model, torch.float32), ema=sd(ema, torch.float32),
                              opt=opt.state_dict(), scaler=scaler.state_dict(), t_train=t_train, it=it, upd=upd,
-                             curve=curve, next_eval=next_eval, best_score=best_score, rollbacks=rollbacks, **extra,
-                             **(dict(vopt=vopt.state_dict()) if vopt is not None else {})), state_path)
+                             curve=curve, next_eval=next_eval, best_score=best_score, rollbacks=rollbacks), state_path)
         dump(use, partial)
 
     def dump(use, partial):
@@ -859,7 +639,7 @@ def train(a):
         pi = int(torch.multinomial(probs, 1))
         p = pools[pi]
         p.advance(model, a.thr)
-        x = enc(cin, p.rev, p.counts, p.M).contiguous(memory_format=cl)
+        x = encode(p.rev, p.counts, p.M).contiguous(memory_format=cl)
         w = (~p.rev).float() * (0.25 + 0.75 * frontier(p.rev).float())   # frontier cells weigh 4x interior ones
         if a.recover and a.mistake_weight > 0:                # the agent's own mistakes weigh extra
             w = w + a.mistake_weight * p.mistake.float()
@@ -871,7 +651,7 @@ def train(a):
                 with torch.no_grad(), autocast(amp):
                     for _ in range(m):
                         st, _ = model.segment(st, x)
-        for si in range(a.segments):                         # deep supervision: one optimizer step per segment
+        for _ in range(a.segments):                          # deep supervision: one optimizer step per segment
             frac = progress()
             lr = a.lr * min(1.0, (upd + 1) / a.warmup) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * frac)))
             for g in opt.param_groups:
@@ -886,17 +666,6 @@ def train(a):
                 ramp = min(1.0, (upd + 1) / a.consistency_ramp) if a.consistency_ramp > 0 else 1.0
                 loss = bce + a.consistency_weight * ramp * energy   # ramped in: far from calibration the energy is
                                                                    # O(10-100) and would swamp the BCE early on
-            if a.dream_weight > 0 and si == a.segments - 1:  # strategy 7: P(mine | board, hypothesised cells), from
-                sel, hm, hs = hypotheses(p.rev, p.mines, a.cond_p)   # the same state as play-time dreams start from
-                if len(sel):
-                    xc = enc(cin, p.rev[sel], p.counts[sel], p.M, (hm, hs)).contiguous(memory_format=cl)
-                    with autocast(amp):
-                        _, lc = model.segment([st_in[0][sel], st_in[1][sel]], xc)
-                    wc = w[sel] * ~(hm | hs)                  # loss only on the cells it was not told
-                    dbce = (F.binary_cross_entropy_with_logits(lc.float(), tgt[sel], reduction='none') * wc).sum() \
-                        / wc.sum().clamp(min=1e-6)
-                    loss = loss + a.dream_weight * dbce
-                    dream_ema = dbce.item() if dream_ema is None else 0.98 * dream_ema + 0.02 * dbce.item()
             opt.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
             scaler.unscale_(opt)
@@ -915,15 +684,6 @@ def train(a):
                 torch._foreach_add_(ep, mp, alpha=1 - d)
             upd += 1
         p.state = [st[0].detach(), st[1].detach()]           # carry the latent state to this game's next move
-        if vhead is not None:                                 # critic: record agent positions, learn from finished games
-            p.record(value_features(model.readout(st).detach(), p.rev, p.M), p.agent & ~p.dirty)
-            if replay.n >= a.value_batch:
-                f_, y_ = replay.sample(a.value_batch)
-                vl = F.binary_cross_entropy_with_logits(vhead(f_), y_)
-                vopt.zero_grad(set_to_none=True)
-                vl.backward()
-                vopt.step()
-                value_ema = vl.item() if value_ema is None else 0.98 * value_ema + 0.02 * vl.item()
         p.pm = torch.sigmoid(logits.detach().float())
         it += 1
         l = bce.item()                                        # logged loss stays the BCE, comparable across runs
@@ -950,10 +710,7 @@ def train(a):
             for q in pools:
                 q.wins = q.losses = 0
             log(f"t {t_train / 60:6.2f}m  it {it:6d}  upd {upd:6d}  lr {lr:.2e}  loss {math.nan if loss_ema is None else loss_ema:.4f}  "
-                + (f"energy {energy_ema:.4f}  " if energy_ema is not None else '')
-                + (f"dream {dream_ema:.4f}  " if dream_ema is not None else '')
-                + ('' if replay is None else f"value {value_ema:.4f} (buffer {replay.n})  " if value_ema is not None
-                   else f"value - (buffer {replay.n}, training starts at {a.value_batch})  ") +
+                + (f"energy {energy_ema:.4f}  " if energy_ema is not None else '') +
                 f"{it / max(t_train, 1e-9):.2f} it/s  ({100 * progress():.1f}% of budget){agent}")
         if (upd if by_upd else t_train) >= next_eval and progress() < 1.0:   # learning-curve point (not training time)
             guard()                                           # never evaluate or save broken weights
@@ -1019,13 +776,6 @@ def evaluate(a):
     load_weights(model, ck[use])
     model = model.to(dev).eval()
     S, thr = a.segments or ck['S'], a.thr or ck['thr']
-    search = None
-    if a.search:
-        if ck['cfg']['cin'] < 14 or 'value' not in ck:
-            raise SystemExit('--search needs a checkpoint trained with --dream_weight > 0 and --value')
-        vh = ValueHead(ck['cfg']['d'])
-        vh.load_state_dict(ck['value'])
-        search = dict(value=vh.to(dev).eval(), k=a.search_k, n=a.dreams, rounds=a.dream_rounds)
     m = ck['meta']
     if (a.iters or a.iters_sweep) and ck['cfg']['arch'] != 'prop':
         raise SystemExit('--iters / --iters_sweep apply only to --arch prop checkpoints')
@@ -1034,8 +784,7 @@ def evaluate(a):
     print(f"{m['arch'].upper()} {m['params']:,} params, trained {m['train_minutes']} min / {m['updates']} updates on "
           f"{m['device']}; eval on {dev} with {use} weights, segments {seg_sweep}, thr {thr}, carry {not a.no_carry}, "
           f"seed {a.seed}, opt_steps {a.opt_steps} (lr {a.opt_lr}, beta {a.opt_beta})"
-          + (f", iterations {it_sweep}" if m['arch'] == 'prop' else '')
-          + (f", search k={a.search_k} dreams={a.dreams} rounds={a.dream_rounds}" if search else ''))
+          + (f", iterations {it_sweep}" if m['arch'] == 'prop' else ''))
     chunk = a.chunk_cells or (200_000 if amp else 30_000)
 
     def key(S, k):                                            # results key: only the swept settings appear in it
@@ -1052,14 +801,13 @@ def evaluate(a):
                 W, H, M = (int(v) for v in spec.lower().split('x'))
                 torch.manual_seed(a.seed)                     # every setting plays the same boards
                 r = play(model, W, H, M, a.games, a.minutes_per_board * 60, S, thr, dev, amp, chunk, not a.no_carry,
-                         a.opt_steps, a.opt_lr, a.opt_beta, search)
+                         a.opt_steps, a.opt_lr, a.opt_beta)
                 res[spec] = r
                 print(fmt(f'{W}x{H}/{M}' + (f' {key(S, k)}' if key(S, k) else ''), r), flush=True)
     if a.save:
         json.dump(dict(ckpt=a.ckpt, segments=seg_sweep if a.segments_sweep else S, thr=thr, carry=not a.no_carry,
                        iters=it_sweep if a.iters_sweep else it_sweep[0], seed=a.seed, opt_steps=a.opt_steps,
                        opt_lr=a.opt_lr, opt_beta=a.opt_beta,
-                       search=dict(k=a.search_k, dreams=a.dreams, rounds=a.dream_rounds) if search else None,
                        results=out), open(a.save, 'w'), indent=2)
 
 
@@ -1134,15 +882,6 @@ def main():
                         'The log shows BCE as "loss" and the energy separately')
     t.add_argument('--consistency_ramp', type=int, default=2000,
                    help='ramp the consistency weight linearly from 0 over this many updates (0 = no ramp)')
-    t.add_argument('--dream_weight', type=float, default=0.0,
-                   help='learn to dream: weight of the loss on P(mine | board, hypothesised cells); > 0 adds the two '
-                        'hypothesis input channels (a 12-channel --init checkpoint is extended with zero weights)')
-    t.add_argument('--cond_p', type=float, default=0.5, help='share of boards given hypotheses in the dream loss')
-    t.add_argument('--value', action='store_true', help='train the critic P(win) on the agent\'s own games '
-                                                        '(needs --p_agent > 0)')
-    t.add_argument('--value_lr', type=float, default=1e-3)
-    t.add_argument('--value_batch', type=int, default=512)
-    t.add_argument('--value_buffer', type=int, default=50_000, help='positions kept for training the critic')
     e = sub.add_parser('eval')
     e.add_argument('--ckpt', required=True)
     e.add_argument('--boards', default='8x8x10,9x9x10,16x16x40,15x13x40,30x16x99', help='comma list of WxHxMINES')
@@ -1165,11 +904,6 @@ def main():
     e.add_argument('--opt_lr', type=float, default=0.01, help='initial Adam step size for the latent offset '
                                                             '(halved per board after a rejected step)')
     e.add_argument('--opt_beta', type=float, default=0.1, help='penalty on the mean squared latent offset')
-    e.add_argument('--search', action='store_true', help='choose forced guesses by search over dreamed boards scored '
-                                                         'by the critic (needs --dream_weight and --value training)')
-    e.add_argument('--search_k', type=int, default=4, help='candidate cells per forced guess (the safest ones)')
-    e.add_argument('--dreams', type=int, default=8, help='imagined mine layouts per forced guess')
-    e.add_argument('--dream_rounds', type=int, default=4, help='passes used to imagine one layout')
     a = ap.parse_args()
     train(a) if a.cmd == 'train' else evaluate(a)
 

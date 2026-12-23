@@ -32,7 +32,7 @@ every option, including the strategies being tested in [`../../PLAN.md`](../../P
 
 | File | Contents |
 |---|---|
-| `minesweeper_rm.py` | the main script: environment (rectangles, or boards of any shape via a mask), the HRM core, rule energy and latent optimization, dreaming/value head/search, training, evaluation and the command line (`--arch hrm`, `trm` or `prop`) |
+| `minesweeper_rm.py` | the main script: environment (rectangles, or boards of any shape via a mask), the HRM core, rule energy and latent optimization, training, evaluation and the command line (`--arch hrm`, `trm` or `prop`) |
 | `trm.py` | the TRM core |
 | `prop.py` | the propagation network |
 | `models_common.py` | building blocks the cores share (residual conv blocks, RMSNorm, embedding and head, board masks, coarse grids) |

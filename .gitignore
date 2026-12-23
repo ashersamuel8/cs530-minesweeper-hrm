@@ -24,3 +24,13 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 .claude/
+
+# --- LaTeX build files ---
+*.aux
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+/6_paper/short_build/
+/6_paper/final_report.bbl

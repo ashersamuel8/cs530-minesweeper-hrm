@@ -75,7 +75,6 @@ updates as a control (W plus plain updates). Strategies that help are then combi
 | 1 Deep recursion | `--full_grad --warm_segments K` (if W doesn't already use it) | more segments |
 | 2 Learning from its own mistakes | `--p_agent 0.7 --recover` | |
 | 6 Respecting the rules | `--consistency_weight` | `--opt_steps K` (latent optimization) |
-| 7 Imagining and searching | `--dream_weight`, `--value` | `--search` on forced guesses |
 
 Report win rates per board and the share of losses that came on forced guesses, which every evaluation now prints.
 
@@ -111,7 +110,7 @@ As of December 22, 2026, 8:10 PM. Every planned run has finished. Who runs what 
 |---|---|---|
 | Q1, Q2: architectures | all ten designs, 6 hours each; second seed of five. Full-gradient HRM, the TRM control and `prop` win 26-28% of expert games in both runs, HRM and `ff` 18-22%. No evidence that two modules help | second seed of the other five, including `trm` |
 | Q2: more thinking at play time (E2b) | 2 and 4 passes on every design: 4 did not help the recursive models overall | `prop` with 5-60 iterations; `deep` with 1 and 8 passes |
-| Q3: boosts | `deep`, `recover`, `rules` and `dream` for 30 minutes, then all but `dream` for about 3 hours, against a control: no reliable gain | `dream` dropped |
+| Q3: boosts | `deep`, `recover` and `rules` for 30 minutes, then for about 3 hours, against a control: no reliable gain | none |
 | Q4: unseen boards | HRM medium on validation and the held-out test: 9.4% against CSP's 22.4% | none |
 | Q5: extra training on varied boards | held-out test: C (varied) 17.4%, B (rectangles) 10.8%, C minus B +6.6 (5.7 to 7.6). Han's repeat: +7.0 (6.1 to 7.9) | a run with a different seed |
 | Arm D: varied boards from scratch | Han's HRM, 100,000 updates: 28.3% on the development boards against CSP's 38.8% | not run on validation or test |
@@ -120,7 +119,7 @@ Work outside the ground rule, reported separately because it uses exact solving 
 opening provably safe cells first, the value network and the two-click rule. On the held-out test the
 value network won 24.1%, the two-click rule 24.5% and the CSP solver 22.4%.
 
-All code is on the `experiments` branch: [`3_code_and_results/code/`](3_code_and_results/code/) for the agent and
+All code is on the `main` branch: [`3_code_and_results/code/`](3_code_and_results/code/) for the agent and
 [`4_generalization_branch/code/`](4_generalization_branch/code/) for varied boards.
 
 ## Order of work
@@ -131,7 +130,6 @@ All code is on the `experiments` branch: [`3_code_and_results/code/`](3_code_and
 
 ## Open decisions
 
-- **Decided December 22:** no longer runs of `dream`.
 - **Decided December 21:** architecture runs get 6 training hours each on iLab's RTX A4500s; Q3-Q5 start from the
   current best HRM (HRM medium, 7.3 h) instead of waiting for the comparison's winner, to fit the deadline.
-- **Branches:** merge `experiments` into `main` and delete the merged strategy branches.
+- **Branches:** `experiments` is now `main`; delete the merged strategy branches.

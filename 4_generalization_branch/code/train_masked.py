@@ -27,7 +27,7 @@ import time
 import torch
 
 import agent_code  # puts the main agent code (3_code_and_results/code) on sys.path
-from minesweeper_rm import build, autocast, make_scaler, enc, policy_clicks, flood
+from minesweeper_rm import build, autocast, make_scaler, encode, policy_clicks, flood
 from masked_minesweeper import Pool, pack, masked_loss, posterior_targets, proven_safe_mask, proven_safe_targets, won
 from random_boards.generator import load_manifest
 from random_boards.protocol import TrainingSampler, verify_seal, sha
@@ -147,8 +147,7 @@ def play_records(model,configs,games,device,segments=2,threshold=.002,batch_size
             if not len(idx):
                 break
             mask,rev,mi,counts = b["mask"][idx],b["rev"][idx],b["mines"][idx],b["counts"][idx]
-            x = enc(model.embed.in_channels,rev,counts,b["totals"][idx],None,mask)   # + zero hypothesis channels
-                                                                                         # for a dreaming model
+            x = encode(rev,counts,b["totals"][idx],mask)
             st = [z[idx] for z in states]
             with autocast(device.startswith("cuda")):
                 for _ in range(segments):
@@ -510,7 +509,7 @@ def train(a):
     while step<a.updates and not stopped[0]:
         pool.advance(a.threshold)
         b = pool.board
-        x,mask = enc(cfg["cin"],b["rev"],b["counts"],b["totals"],None,b["mask"]),b["mask"][:,None]
+        x,mask = encode(b["rev"],b["counts"],b["totals"],b["mask"]),b["mask"][:,None]
         safe_labels = proven_safe_targets(pool) if a.safe_label_weight else None
         if safe_labels is not None:
             safe_labels_seen += int(safe_labels.sum())

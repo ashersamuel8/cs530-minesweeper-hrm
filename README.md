@@ -1,7 +1,7 @@
 # CS 530 Final Project — HRM / TRM agents for Minesweeper
 
 **Plan:** [`PLAN.md`](PLAN.md): the research questions, the experiments for each, and their status.
-**Current code:** the `experiments` branch.
+**Current code:** the `main` branch.
 
 | Folder | What's in it |
 |---|---|

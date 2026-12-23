@@ -1,17 +1,25 @@
-"""Draws the paper's figures into figures/. Run from anywhere: python3 make_figures.py (needs numpy and matplotlib)."""
-import csv, json, os
+"""Draws the paper's figures into figures/. Run from anywhere: python3 make_figures.py (needs numpy and matplotlib).
+
+With the argument "short", draws them into figures/short/ in the palette of final_report.tex instead."""
+import csv, json, os, sys
 import matplotlib
 import numpy as np
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Rectangle
+from matplotlib.patheffects import withStroke
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(HERE, 'figures')
 INK, MUTED, GRID = '#191919', '#666666', '#e3e3e3'
 BLUE, ORANGE, AQUA = '#257de0', '#f47230', '#00b894'
+OUTCOMES = ((BLUE, 'white'), (ORANGE, INK), (AQUA, INK))         # won, lost on a guess, lost on a trusted cell: fill, label
+CURVES = {'hrm_medium': '#00a087', 'hrm_large': '#9b1b5a'}
+CURVE_FONT = {'font.family': 'serif', 'font.serif': ['Times New Roman', 'Times', 'STIXGeneral'],
+              'axes.edgecolor': 'black', 'axes.linewidth': .7, 'axes.labelcolor': 'black',
+              'xtick.color': 'black', 'ytick.color': 'black', 'text.color': 'black'}
 GRAY = '#7d7d7d'                                                # classical solvers and other non-HRM references
 RISK = LinearSegmentedColormap.from_list('risk', ['#cce3fd', '#6aabf1', '#257de0', '#0e3d7e'])
 plt.rcParams.update({'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans'],
@@ -25,7 +33,7 @@ def save(fig, name):
 
 
 def example_game():
-    g = json.load(open(os.path.join(OUT, 'example_game.json')))
+    g = json.load(open(os.path.join(HERE, 'figures', 'example_game.json')))
     fig, axes = plt.subplots(1, 2, figsize=(5.5, 3.0), layout='constrained')
     for ax, key, title in zip(axes, ('deduction', 'guess'), ('(a) Safe move: 14 cells at once', '(b) Forced guess')):
         m = g[key]
@@ -55,7 +63,7 @@ def board_shapes():
     cfg = [json.loads(l) for l in open(path)]
     show = [(466, 'Rectangle'), (294, 'Blob'), (115, 'Ellipse'), (614, 'Cross'), (742, 'L-shape'), (644, 'Ring'),
             (208, 'Carved')]
-    fig, axes = plt.subplots(1, 7, figsize=(5.5, 1.25))
+    fig, axes = plt.subplots(1, 7, figsize=(5.5, 1.02))
     fig.subplots_adjust(0, 0, 1, .74, wspace=.12)
     for ax, (i, name) in zip(axes, show):
         b, col = cfg[i], ORANGE if name == 'Carved' else BLUE
@@ -86,23 +94,24 @@ def expert_outcomes():
         f = d[k]['final']['Expert 30x16/99']
         won, guess = 100 * f['wins'] / f['games'], 100 * f['guess_deaths'] / f['games']
         x = 0
-        for v, col in ((won, BLUE), (guess, ORANGE), (100 - won - guess, AQUA)):
+        for v, (col, label) in zip((won, guess, 100 - won - guess), OUTCOMES):
             ax.barh(y, v, left=x, height=.74, color=col, ec='white', lw=1.2)
             ax.text(x + v / 2, y + .03, f'{v:.1f}', ha='center', va='center', fontsize=7,
-                    color='white' if col == BLUE else INK)
+                    color=label)
             x += v
     ax.set_yticks(range(len(names)), [n for _, n in names], color=INK)
     ax.set(xlim=(0, 100), ylim=(len(names) - .5, -.5), xlabel='Share of expert games (%)')
     ax.tick_params(length=0)
     for s in ax.spines.values():
         s.set_visible(False)
-    h = [Rectangle((0, 0), 1, 1, fc=c) for c in (BLUE, ORANGE, AQUA)]
-    ax.legend(h, ['Won', 'Lost on a forced guess', 'Lost on a cell judged safe'], ncol=3, frameon=False,
+    h = [Rectangle((0, 0), 1, 1, fc=c) for c, _ in OUTCOMES]
+    ax.legend(h, ['Won', 'Lost on a guess', 'Lost on a cell judged safe'], ncol=3, frameon=False,
               loc='lower center', bbox_to_anchor=(.4, 1), fontsize=7.5, handlelength=1, handleheight=1)
     save(fig, 'expert_outcomes.pdf')
 
 
-def training_curves():
+def training_curves(panels=(0, 1), out='training_curves.pdf'):
+    # panels: 0 = by training time, 1 = by updates. The main text uses the time row alone.
     res = os.path.join(ROOT, '3_code_and_results/results')
     rows = list(csv.DictReader(open(os.path.join(res, '08_4090_continue_19h/curve.csv'))))
     B = ['9x9/10', '16x16/40', '30x16/99']
@@ -121,15 +130,13 @@ def training_curves():
                 if r['run'] == run and v:
                     p.append((float(r['train_hours']), int(r['updates']) / 1000, 100 * float(v)))
             pts[run, b] = sorted(p)
-    style = {'hrm_medium': ('HRM-Medium', '#00a087', '^', 3.4), 'hrm_large': ('HRM-Large', '#9b1b5a', 'D', 2.7)}
+    style = {'hrm_medium': ('HRM-Medium', CURVES['hrm_medium'], '^', 3.4), 'hrm_large': ('HRM-Large', CURVES['hrm_large'], 'D', 2.7)}
     lim = {'9x9/10': (70, 95), '16x16/40': (0, 90), '30x16/99': (0, 60)}
-    with plt.rc_context({'font.family': 'serif', 'font.serif': ['Times New Roman', 'Times', 'STIXGeneral'],
-                         'axes.edgecolor': 'black', 'axes.linewidth': .7, 'axes.labelcolor': 'black',
-                         'xtick.color': 'black', 'ytick.color': 'black', 'text.color': 'black'}):
-        fig, axes = plt.subplots(2, 3, figsize=(5.5, 3.4), constrained_layout=True)
+    with plt.rc_context(CURVE_FONT):
+        fig, axes = plt.subplots(len(panels), 3, figsize=(5.5, 1.75 * len(panels) - .1), constrained_layout=True, squeeze=False)
         for j, (b, name, csp) in enumerate(zip(B, ('Beginner 9×9', 'Intermediate 16×16', 'Expert 30×16'), (91.5, 76.3, 34.4))):
-            for i in (0, 1):
-                ax = axes[i, j]
+            for row, i in enumerate(panels):
+                ax = axes[row, j]
                 for run in sorted(style, key=lambda r: -pts[r, b][-1][2]):      # legend: better final result first
                     label, col, mark, size = style[run]
                     x, y = [p[i] for p in pts[run, b]], [p[2] for p in pts[run, b]]
@@ -137,7 +144,8 @@ def training_curves():
                             label=f'{label} {y[-1]:.1f}%')
                 ax.axhline(csp, color='#555555', lw=.8, ls=(0, (4, 2)), zorder=1)
                 ax.text(.03, csp + .012 * (lim[b][1] - lim[b][0]), f'CSP {csp}%', color='#555555', fontsize=7.5,
-                        va='bottom', transform=ax.get_yaxis_transform())
+                        va='bottom', transform=ax.get_yaxis_transform(), zorder=5,
+                        path_effects=[withStroke(linewidth=2, foreground='white')])
                 ax.set_ylim(*lim[b])
                 ax.set_xlim(0, 20.5 if i == 0 else 4000)
                 ax.set_xticks([0, 5, 10, 15, 20] if i == 0 else [0, 1000, 2000, 3000, 4000])
@@ -153,7 +161,7 @@ def training_curves():
                 if j == 0:
                     ax.set_ylabel('Win rate (%)', fontsize=9)
                 ax.set_xlabel('Training time (h)' if i == 0 else 'Updates (thousands)', fontsize=9)
-        save(fig, 'training_curves.pdf')
+        save(fig, out)
 
 
 def bare(ax, keep=()):
@@ -201,51 +209,42 @@ def mcts_results():
                   ('HRM + clue deduction', 29, BLUE), ('CSP solver', 34, GRAY)]),
             (240, [('HRM', 70, BLUE), ('HRM + clue deduction', 72, BLUE), ('HRM + clue deduction + MCTS', 70, ORANGE),
                    ('CSP solver', 97, GRAY)])]
-    fig, axes = plt.subplots(2, 1, figsize=(3.7, 2.2), sharex=True, gridspec_kw=dict(height_ratios=[5, 4], hspace=.32))
+    fig, axes = plt.subplots(2, 1, figsize=(3.7, 2.4), sharex=True, gridspec_kw=dict(height_ratios=[5, 4], hspace=.4))
     for ax, (n, rows) in zip(axes, sets):
         for y, (name, k, col) in enumerate(rows):
-            ax.plot(wilson(k, n), (y, y), color=col, lw=1.6, solid_capstyle='round')
-            ax.plot(100 * k / n, y, 'o', ms=6, color=col, mec='white', mew=1)
-            ax.text(1.02, y, f'{k}', transform=ax.get_yaxis_transform(), va='center', ha='right', fontsize=7.5, color=INK)
+            ax.barh(y, 100 * k / n, height=.62, color=col)
+            ax.text(100 * k / n + .8, y, f'{100 * k / n:.1f}%', va='center', fontsize=7.5, color=INK)
         bare(ax)
-        ax.grid(axis='x', color=GRID, lw=.5)
         ax.set_yticks(range(len(rows)), [r[0] for r in rows], color=INK)
-        ax.set(xlim=(10, 52), ylim=(len(rows) - .5, -.5), xticks=[10, 20, 30, 40, 50])
-        ax.set_title(f'{n} boards', fontsize=8.5, color=INK, loc='left', pad=3)
-        ax.text(1.02, 1.03, 'Wins', transform=ax.transAxes, ha='right', va='bottom', fontsize=7.5, color=MUTED)
-    axes[1].set_xlabel('Win rate (%)')
-    axes[0].legend([plt.Line2D([], [], color=c, marker='o', ms=5, lw=1.6) for c in (BLUE, ORANGE, GRAY)],
-                   ['No search', 'With search', 'Solver'], ncol=3, frameon=False, fontsize=7.5, loc='lower center',
-                   bbox_to_anchor=(.3, 1.14), handlelength=1.6)
+        ax.set(xlim=(0, 50), ylim=(len(rows) - .5, -.5), xticks=[])
+        ax.set_title(f'{n} boards', fontsize=8.5, color=INK, loc='left', pad=5)
+    axes[0].legend([Rectangle((0, 0), 1, 1, fc=c) for c in (BLUE, ORANGE, GRAY)], ['No search', 'With search', 'Solver'],
+                   ncol=3, frameon=False, fontsize=7.5, loc='lower center', bbox_to_anchor=(.3, 1.14), handlelength=1, handleheight=1)
     save(fig, 'mcts_results.pdf')
 
 
 def guessing_results():
     won = json.load(open(os.path.join(ROOT, '3_code_and_results/learned_guessing/results/results.json')))['per_board']
     won = {k: np.array([int(c) for c in v['won'][:4000]]) for k, v in won.items()}
-    rows = [('greedy', 'Exact inference, lowest-risk guess', 0), ('outcome', 'Outcome network', 1),
-            ('value', 'Value network, one-step lookahead', 1), ('scalar_value', 'Same lookahead without the HRM', 0),
-            ('two_step', 'Two-click survival rule, no learning', 0)]
-    fig, ax = plt.subplots(figsize=(3.3, 1.8))
+    rows = [('greedy', 'Exact inference, lowest-risk guess'), ('outcome', 'Outcome network'),
+            ('value', 'Value network, one-step lookahead'), ('scalar_value', 'Same lookahead without the HRM'),
+            ('two_step', 'Two-click survival rule, no learning')]
+    fig, ax = plt.subplots(figsize=(3.3, 1.6))
     base = won['hrm_alone']
-    for y, (k, _, hrm) in enumerate(rows):
+    for y, (k, _) in enumerate(rows):
+        # Paired 95% interval only decides the colour: blue when it excludes zero, gray when within noise
         d = 100. * (won[k] - base)
-        m, h, col = d.mean(), 1.96 * d.std(ddof=1) / len(d) ** .5, BLUE if hrm else GRAY
+        m, h = d.mean(), 1.96 * d.std(ddof=1) / len(d) ** .5
+        col = BLUE if abs(m) > h else GRAY
         print(f'{k:13s} {won[k].sum()} wins {100 * won[k].mean():.1f}% {m:+.1f} ({m - h:+.1f} to {m + h:+.1f})')
-        ax.plot((m - h, m + h), (y, y), color=col, lw=1.6, solid_capstyle='round')
-        ax.plot(m, y, 'o', ms=6.5, color=col, mec='white', mew=1)
-        ax.text(1.14, y, f'{100 * won[k].mean():.1f}', transform=ax.get_yaxis_transform(), va='center', ha='right', fontsize=7.5, color=INK)
-        ax.text(m, y - .22, f'{m:+.1f}'.replace('-', '−'), ha='center', va='bottom', fontsize=7, color=INK)
-    ax.axvline(0, color=MUTED, lw=.9, ls=(0, (5, 3)), zorder=1)
-    ax.text(0, 1.02, f'HRM alone\n{100 * base.mean():.1f}%', transform=ax.get_xaxis_transform(), ha='center', va='bottom', fontsize=7.5, color=MUTED)
-    ax.text(1.14, 1.02, 'Win rate\n(%)', transform=ax.transAxes, ha='right', va='bottom', fontsize=7.5, color=MUTED)
+        ax.barh(y, m, height=.62, color=col)
+        ax.text(max(m, 0) + .12, y, f'{m:+.1f}'.replace('-', '−'), va='center', fontsize=7.5, color=INK)
+    ax.axvline(0, color=MUTED, lw=.8)
     bare(ax)
     ax.grid(axis='x', color=GRID, lw=.5)
     ax.set_yticks(range(len(rows)), [r[1] for r in rows], color=INK)
-    ax.set(xlim=(-2, 8), ylim=(len(rows) - .5, -.7), xticks=[-2, 0, 2, 4, 6, 8])
-    ax.set_xlabel('Change in expert win rate (percentage points)')
-    ax.legend([plt.Line2D([], [], color=c, marker='o', ms=5, lw=1.6) for c in (BLUE, GRAY)], ['Reads the HRM', 'Does not use the HRM'],
-              ncol=2, frameon=False, fontsize=7.5, loc='lower center', bbox_to_anchor=(.0, 1.22), handlelength=1.6)
+    ax.set(xlim=(0, 7), ylim=(len(rows) - .5, -.5), xticks=[0, 2, 4, 6])
+    ax.set_xlabel(f'Gain over HRM alone ({100 * base.mean():.1f}%), percentage points')
     save(fig, 'guessing_results.pdf')
 
 
@@ -261,24 +260,28 @@ def generalization_results():
     ys = [0, 1.35, 2.35, 3.35, 4.35, 5.35, 6.7]
     for y, (name, change) in zip(ys, rows):
         key = change if change is None else '__'.join(f'{a}-{b}' for a, b in {**fam, **change}.items())
-        for suites, overall, col, dy in ((csp['groups']['suite'], csp['overall'], GRAY, -.17), (hrm['suites'], hrm['overall'], BLUE, .17)):
-            r = suites[key] if key else overall
-            rate, (lo, hi) = r['win_rate'], r['mask_bootstrap_ci95']
-            print(f'{name:38s} {100 * rate:.1f} ({100 * lo:.1f} to {100 * hi:.1f})')
-            ax.plot((100 * lo, 100 * hi), (y + dy, y + dy), color=col, lw=1.6, solid_capstyle='round')
-            ax.plot(100 * rate, y + dy, 'o', ms=6, color=col, mec='white', mew=1)
-            ax.text(100 * hi + 1.5, y + dy + .02, f'{100 * rate:.1f}', va='center', fontsize=7, color=INK)
+        for suites, overall, col, dy in ((csp['groups']['suite'], csp['overall'], GRAY, -.19), (hrm['suites'], hrm['overall'], BLUE, .19)):
+            rate = 100 * (suites[key] if key else overall)['win_rate']
+            ax.barh(y + dy, rate, height=.36, color=col)
+            ax.text(rate + 1, y + dy, f'{rate:.1f}', va='center', fontsize=7, color=INK)
     for y in (.68, 6.02):
         ax.axhline(y, color='#bbbbbb', lw=.6)
     bare(ax)
-    ax.grid(axis='x', color=GRID, lw=.5)
     ax.set_yticks(ys, [r[0] for r in rows], color=INK)
-    ax.set(xlim=(-1.5, 62), ylim=(7.2, -.5), xticks=[0, 10, 20, 30, 40, 50, 60], xlabel='Win rate (%)')
-    ax.legend([plt.Line2D([], [], color=c, marker='o', ms=5, lw=1.6) for c in (GRAY, BLUE)], ['CSP solver', 'HRM-Medium'],
-              ncol=2, frameon=False, fontsize=7.5, loc='lower center', bbox_to_anchor=(.3, 1), handlelength=1.6)
+    ax.set(xlim=(0, 62), ylim=(7.2, -.5), xticks=[], xlabel='Win rate (%)')
+    ax.legend([Rectangle((0, 0), 1, 1, fc=c) for c in (GRAY, BLUE)], ['CSP solver', 'HRM-Medium'],
+              ncol=2, frameon=False, fontsize=7.5, loc='lower center', bbox_to_anchor=(.3, 1), handlelength=1, handleheight=1)
     save(fig, 'generalization_results.pdf')
 
 
 if __name__ == '__main__':
-    example_game(); board_shapes(); expert_outcomes(); training_curves()
+    if sys.argv[1:] == ['short']:                              # same data, colors of make_short_figures.py
+        OUT = os.path.join(OUT, 'short')
+        INK, MUTED, GRID, GRAY = '#172d46', '#49617a', '#d5e0ea', '#8093a6'
+        BLUE, ORANGE, AQUA = '#226dcc', '#b34b1a', '#007b69'
+        OUTCOMES = ((BLUE, 'white'), ('#d5e0ea', INK), (ORANGE, 'white'))
+        CURVES, CURVE_FONT = {'hrm_medium': BLUE, 'hrm_large': AQUA}, {}
+        plt.rcParams.update({'font.sans-serif': ['Helvetica', 'Arial', 'DejaVu Sans'], 'text.color': INK,
+                             'axes.labelcolor': MUTED, 'xtick.color': MUTED, 'ytick.color': MUTED})
+    example_game(); board_shapes(); expert_outcomes(); training_curves(); training_curves((0,), 'training_curves_time.pdf')
     standalone_results(); mcts_results(); guessing_results(); generalization_results()

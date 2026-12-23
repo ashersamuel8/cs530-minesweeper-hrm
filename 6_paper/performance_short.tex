@@ -1,0 +1,95 @@
+% Copy of performance.tex for final_report.tex, with its captions.
+\newcommand{\hrmProgressFigure}{%
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=6.2pt,y=17pt,font=\sffamily\footnotesize]
+\node[anchor=west,font=\sffamily\bfseries\footnotesize] at (-14,7.1){A\quad Weight selection at five hours};
+\node[anchor=west,font=\sffamily\bfseries\footnotesize] at (-14,3.4){B\quad Continued training};
+\fill[black!30] (22,7.0) rectangle +(0.9,0.38); \node[anchor=west,text=black!70] at (23.1,7.2){Before};
+\fill[clueblue] (30,7.0) rectangle +(0.9,0.38); \node[anchor=west,text=black!70] at (31.1,7.2){After};
+\node[anchor=east,text=black!70] at (50,7.2){Gain (pp)};
+\foreach \y/\name/\a/\b/\gain in {5.9/HRM-Medium/13.7/25.5/11.8,4.5/HRM-Large/12.7/22.0/9.3,2.2/HRM-Medium/25.2/31.5/6.3,0.8/HRM-Large/21.6/30.1/8.5}{
+  \node[anchor=west] at (-14,\y){\name};
+  \fill[black!30] (0,\y+0.05) rectangle (\a,\y+0.45);
+  \fill[clueblue] (0,\y-0.45) rectangle (\b,\y-0.05);
+  \node[anchor=west,text=black!65] at (\a,\y+0.25){\a\%};
+  \node[anchor=west,text=clueblue!75!black] at (\b,\y-0.25){\b\%};
+  \node[anchor=east,font=\sffamily\bfseries\footnotesize] at (50,\y){+\gain};
+}
+\end{tikzpicture}
+\caption{\textbf{Expert win-rate gains from averaging weights (A) and training longer (B).} In A, gray bars show the latest weights and blue bars the moving average. In B, gray bars show the five-hour models and blue bars the selected checkpoints at 7.3 hours for Medium and 19.2 hours for Large. Gains are in percentage points (pp) within each row.}
+\label{fig:hrm-progress}
+\end{figure}%
+}
+
+\newcommand{\boostComparisonFigure}{%
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=20pt,y=16pt,font=\sffamily\footnotesize]
+\draw[black!60] (0,0.5)--(0,5.5);
+\node[anchor=west] at (-13,6.2){Board};
+\node at (-9.15,6.2){Control};
+\node at (-6.45,6.2){Extra passes};
+\node at (0,6.2){Difference (pp)};
+\foreach \y/\board/\base/\test/\gain/\lbl in {
+5/8\times8/78.5/76.8/-1.667/-1.67,
+4/9\times9/88.9/89.1/0.133/+0.13,
+3/16\times16/74.2/73.7/-0.55/-0.55,
+2/15\times13/44.8/45.0/0.2/+0.20,
+1/30\times16/33.3/34.1/0.8/+0.80}{
+ \node[anchor=west] at (-13,\y){$\board$};
+ \node at (-9.15,\y){\base\%};
+ \node at (-6.45,\y){\test\%};
+ \fill[black!30] (0,\y-0.28) rectangle (\gain,\y+0.28);
+ \node[anchor=west,text=black!70] at ({max(\gain,0)+0.1},\y){$\lbl$};
+}
+\end{tikzpicture}
+\caption{\textbf{Win rates after three more hours of training:} standard training versus extra passes with full gradients through the last cycle. Each model played 3,000 games per beginner board, 2,000 per intermediate board and 1,500 on expert. Differences use unrounded counts. Gray bars: every difference is within noise (each 95\% interval includes zero).}
+\label{fig:boost-comparison}
+\end{figure}%
+}
+
+\newcommand{\architectureRatesFigure}{%
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=8pt,y=13pt,font=\sffamily\footnotesize]
+\node[anchor=west,text=black!70] at (0,11.2){Expert win rate};
+% Win rates from architecture_results.json, Expert 30x16/99
+\foreach \y/\name/\r/\c in {
+10/{TRM}/27.4/clueblue,
+9/{Propagation network}/27.4/clueblue,
+8/{HRM, full gradient}/27.1/clueblue,
+7/{TRM scale control}/26.7/clueblue,
+6/{HRM}/22.2/black!70,
+5/{Multi-scale HRM}/21.9/clueblue,
+4/{HRM scale control}/21.7/clueblue,
+3/{Feed-forward, 8 blocks}/21.2/clueblue,
+2/{Multi-scale TRM}/20.8/clueblue,
+1/{Feed-forward, 48 blocks}/13.2/clueblue}{
+  \node[anchor=east] at (-0.6,\y){\name};
+  \fill[\c] (0,\y-0.32) rectangle (\r,\y+0.32);
+  \node[anchor=west] at (\r+0.2,\y){\r\%};
+}
+\end{tikzpicture}
+\caption{\textbf{Expert win rate of each architecture} after six hours of training on the same GPU. Standard HRM is shown in dark gray. Each bar covers 1,500 expert games. These are first-run results. Table~\ref{tab:seeds} reports a second run for five designs.}
+\label{fig:architecture-rates}
+\end{figure}%
+}
+
+\newcommand{\guessEffectsFigure}{%
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=29pt,y=17pt,font=\sffamily\footnotesize]
+\draw[black!60] (0,0.5)--(0,3.5);
+\node[anchor=west] at (-4.6,4.24){Guessing strategy};
+\node[anchor=west] at (0,4.24){Gain over random ties, 35.86\% (pp)};
+\foreach \y/\name/\val in {3/Fewest neighbors/2.42,2/Value from solver summaries/2.99,1/Two-click survival/4.14}{
+  \node[anchor=west] at (-4.6,\y){\name};
+  \fill[safegreen] (0,\y-0.3) rectangle (\val,\y+0.3);
+  \node[anchor=west] at (\val,\y){+\val};
+}
+\end{tikzpicture}
+\caption{Paired gains over the 35.86\% random tie-breaker, all clearly above zero. Each comparison counts wins gained and lost on the same boards. The value network here uses only solver summaries.}
+\label{fig:guess-effects}
+\end{figure}%
+}
